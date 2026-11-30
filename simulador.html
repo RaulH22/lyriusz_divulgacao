@@ -104,6 +104,12 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
 .hud span { font: 600 .76rem/1 var(--mono); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line);
   border-radius: 999px; padding: 6px 10px }
 .hud .paused { color: var(--blood) }
+.pstate { position: absolute; top: 20px; left: 22px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; max-width: 60% }
+.pstate:empty { display: none }
+.pstate span { font: 600 .76rem/1 var(--mono); background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 10px }
+.pstate .you { color: var(--surface); background: var(--blood); border-color: var(--blood) }
+.pstate .bleed { color: var(--blood); border-color: var(--blood) }
 .status { position: absolute; left: 22px; bottom: 18px; font: .74rem var(--mono); color: var(--ink); pointer-events: none;
   background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; max-width: calc(100% - 44px) }
 .status:empty { display: none }
@@ -136,6 +142,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   .info > section { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px }
   .side { order: 2; overflow: visible; border-right: 0; border-top: 1px solid var(--line) }
 }
+[hidden] { display: none !important }
 </style>
 </head>
 <body>
@@ -179,7 +186,11 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
         <label class="chk"><input type="checkbox" id="torch"> Tocha na mão</label>
         <button class="btn" id="shoot" type="button">Atirar</button>
       </div>
-      <p class="hint">Mova com <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou as setas; <kbd>Shift</kbd> corre. <kbd>F</kbd> atira, <kbd>Espaço</kbd> pausa. A ferramenta <b>Andar até</b> leva você ao ponto clicado.</p>
+      <div class="row">
+        <label class="chk">Ferimento <select class="sel" id="bleed" aria-label="Sangramento"><option value="0">Sem sangrar</option><option value="1">Sangrando leve</option><option value="2">Sangrando moderado</option><option value="3">Sangrando grave</option></select></label>
+      </div>
+      <p class="hint">Ferido, você deixa gotas no chão e cheiro de sangue em volta. Os zumbis seguem a gota mais nova, no sentido de quem sangra.</p>
+      <p class="hint">Mova com <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou as setas. <kbd>Ctrl</kbd> liga e desliga a corrida; segure <kbd>Shift</kbd> para agachar. <kbd>Q</kbd> abre ou fecha a porta perto de você, <kbd>F</kbd> atira, <kbd>Espaço</kbd> pausa. Com <b>Jogador</b> ou <b>Andar até</b>: <kbd>Ctrl</kbd>+clique vai correndo, <kbd>Shift</kbd>+clique vai agachado. Clique numa porta para abrir ou fechar.</p>
     </div>
 
     <div class="grp">
@@ -208,7 +219,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
 
     <div class="grp">
       <h2>O que o simulador simplifica</h2>
-      <p class="hint">Chão plano sem altura: sem pulo, queda, água, cerco cavando, máscaras de cheiro e rastro de sangue. Caminho em grade com os custos do jogo (fogo, vidro 4, porta 12). O dano do zumbi é 3 e a vida dos animais é a do vanilla. O som que se repete no mesmo lugar não cresce. As luzes só são procuradas perto do jogador, como no jogo: sem jogador no mapa, a luz não atrai. No jogo os números podem variar um pouco.</p>
+      <p class="hint">Chão plano sem altura: sem pulo, queda, água, cerco cavando e máscaras de cheiro. As gotas de sangue caem só quando você anda. Caminho em grade com os custos do jogo (fogo, vidro 4, porta 12). O dano do zumbi é 3 e a vida dos animais é a do vanilla. O som que se repete no mesmo lugar não cresce. As luzes só são procuradas perto do jogador, como no jogo: sem jogador no mapa, a luz não atrai. No jogo os números podem variar um pouco.</p>
     </div>
   </aside>
 
@@ -242,6 +253,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
 
     <div class="board" id="board">
       <canvas id="cv" aria-label="Mapa do simulador visto de cima. Clique para usar a ferramenta escolhida; botão direito apaga."></canvas>
+      <div class="pstate" id="pstate"></div>
       <div class="hud"><span id="clock">0,0 s</span><span id="runstate">rodando</span></div>
       <div class="status" id="status"></div>
     </div>
@@ -271,7 +283,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   const W = 96, H = 64, N = W * H;
 
   // ------------------------------------------------------------------ blocos
-  const EMPTY = 0, STONE = 1, FIRE = 2, TORCH = 3, GLASS = 4, DOOR = 5, WOOL = 6, FENCE = 7;
+  const EMPTY = 0, STONE = 1, FIRE = 2, TORCH = 3, GLASS = 4, DOOR = 5, WOOL = 6, FENCE = 7, DOOR_OPEN = 8;
   // see: deixa ver (forma visual vazia: vidro, cerca baixa); muffle: isSolidRender (abafa som); wool: bloqueia o som.
   const BLK = {
     [STONE]: { n: 'Pedra', walk: false, see: false, muffle: true },
@@ -281,6 +293,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     [DOOR]: { n: 'Porta de madeira', walk: false, see: false, brk: 'sturdy', hits: 20 },
     [WOOL]: { n: 'Lã', walk: false, see: false, muffle: true, wool: true },
     [FENCE]: { n: 'Cerca', walk: false, see: true, reachOver: true },
+    [DOOR_OPEN]: { n: 'Porta aberta', walk: true, see: true },
   };
   const TOOL_BLOCK = { stone: STONE, fire: FIRE, torch: TORCH, glass: GLASS, door: DOOR, wool: WOOL, fence: FENCE };
 
@@ -317,6 +330,9 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     ['Audição', 'hearing.wool_blocks', 'Lã bloqueia o som', true],
     ['Cheiro', 'smell.human_radius', 'Cheiro humano (raio)', 6, 0, 32, 1],
     ['Cheiro', 'smell.human_attraction', 'Cheiro humano /s', 5, 0, 50, 1],
+    ['Cheiro', 'smell.trail_radius', 'Rastro de sangue (alcance)', 6, 0, 64, 1],
+    ['Cheiro', 'smell.trail_attraction', 'Rastro de sangue (atração)', 25, 0, 100, 1],
+    ['Cheiro', 'smell.trail_seconds', 'Gota dura (s)', 120, 1, 600, 1],
     ['Cheiro', 'smell.rain_human_multiplier', 'Chuva: cheiro humano ×', 0.5, 0, 1, 0.05],
     ['Cheiro', 'smell.corpse_fresh_radius', 'Cadáver fresco (raio)', 32, 0, 128, 1],
     ['Cheiro', 'smell.corpse_fresh_attraction', 'Cadáver fresco (atração)', 80, 0, 100, 1],
@@ -450,7 +466,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   const CLS = { 2: 'pessoa / ordem', 3: 'som forte', 4: 'cheiro', 5: 'curiosidade', 9: '—' };
 
   // ------------------------------------------------------------------ mundo
-  let grid, hits, zombies, animals, corpses, stimuli, rings, player, env, t, nextId, stimId, log, stats, know, selected, groups, pathBudget;
+  let grid, hits, zombies, animals, corpses, stimuli, drops, rings, player, env, t, nextId, stimId, log, stats, know, selected, groups, pathBudget;
   const idx = (x, y) => (y | 0) * W + (x | 0);
   const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const cellAt = (x, y) => inside(x, y) ? grid[idx(x, y)] : STONE;
@@ -464,7 +480,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
 
   function reset() {
     grid = new Uint8Array(N); hits = new Map();
-    zombies = []; animals = []; corpses = []; stimuli = []; rings = []; log = []; know = null; selected = null; groups = new Map();
+    zombies = []; animals = []; corpses = []; stimuli = []; drops = []; rings = []; clickGait = null; log = []; know = null; selected = null; groups = new Map();
     player = null; env = { night: true, rain: false, thunder: false };
     t = 0; nextId = 1; stimId = 1; pathBudget = 0;
     stats = { hits: 0, kills: 0, broken: 0, switches: 0, fireTicks: 0, eaten: 0 };
@@ -636,6 +652,11 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       stimuli.push({ id: stimId++, kind: 'light', x: s.x, y: s.y, r: night ? cfg('light.radius') : cfg('light.smoke_radius'), att, src: null,
         cat: night ? 'light' : 'smoke', exp: t + 40 });
     }
+  }
+  function bleedTick() {
+    const keep = cfg('smell.trail_seconds') * 20; if (drops.length && t - drops[0].t > keep) drops = drops.filter(d => t - d.t <= keep);
+    const bl = BLEED[bleedLevel()]; if (!bl || t % 40 !== 0) return;
+    stimuli.push({ id: stimId++, kind: 'smell', x: player.x, y: player.y, r: bl.r, att: bl.a, src: 'P', cat: 'sangramento', exp: t + 50 });
   }
   function corpseSmellTick() {
     if (t % 40 !== 20) return;
@@ -810,6 +831,25 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       if (z.eating) z.ignored.set(z.eating.key, t + 30 * 20);
       stopEating(z); setState(z, 'INVESTIGATING', 'som forte');
     }
+    // Rastro de sangue (ZombieBrain.followBloodTrail): a gota mais nova ao alcance que seja mais nova que a
+    // última seguida. Alcance = trail_radius × cheiro da gota; força cai com a idade até 0 em trail_seconds.
+    if (sf > 0 && !z.target && drops.length) {
+      const maxAge = cfg('smell.trail_seconds') * 20, radius = cfg('smell.trail_radius') * sf, newer = Math.max(z.trailTime || 0, t - maxAge);
+      let bd = null;
+      for (const d of drops) {
+        if (d.t <= newer || (bd && d.t <= bd.t) || dist(z, d) > radius * Math.max(0.5, d.scent) || isUnreachable(z, d)) continue;
+        bd = d;
+      }
+      if (bd) {
+        const add = Math.min(100, cfg('smell.trail_attraction') * Math.max(0.5, bd.scent) * (1 - Math.min(1, (t - bd.t) / maxAge)));
+        if (add > 0 && (accept(z, 4, add) || z.isSmell && z.cls >= 4)) {
+          z.interest = Math.min(100, z.interest + add);
+          take(z, 4, Math.max(add, z.isSmell ? 0 : z.strong), bd, bd, 'rastro de sangue'); z.isSmell = true; z.stimRef = -1;
+          z.trailTime = bd.t; z.quiet = 0;
+          if (dormant && z.strong >= cfg('states.wake_attraction')) wake = true;
+        }
+      }
+    }
     if (smellsHuman) {
       const base = cfg('smell.human_attraction');
       z.interest = Math.min(100, z.interest + base * dt);
@@ -968,7 +1008,8 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   function actInvestigate(z) {
     if (!z.ip) return;
     const d = dist(z, z.ip);
-    if (!z.prog || d < z.prog.d - 0.5) z.prog = { d, t };
+    // ZombieBrain.stuck: o progresso recomeça quando o destino anda mais de 1,5 (gota nova do rastro, alvo que se mexe).
+    if (!z.prog || dist(z.prog.g, z.ip) > 1.5 || d < z.prog.d - 0.5) z.prog = { d, t, g: { x: z.ip.x, y: z.ip.y } };
     else if (t - z.prog.t > 100 && d > 2.5) { // IA-07: sem chegar 0,5 mais perto em 5 s
       z.unreach.push({ x: z.ip.x, y: z.ip.y, until: t + 1200 });
       if (verbose(z)) addLog(`Z${z.id} não chega lá: marca o lugar por 60 s`);
@@ -1144,12 +1185,28 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
 
   // ------------------------------------------------------------------ jogador
   const keys = new Set();
+  // Teclado: Shift segurado agacha; Ctrl liga e desliga a corrida (o navegador não deixa segurar Ctrl+W).
+  // Clique com Jogador/Andar até: Ctrl+clique vai correndo, Shift+clique vai agachado.
+  let sprintToggle = false, clickGait = null;
+  const GAIT_N = { walk: 'Andando', sprint: 'Correndo', crouch: 'Agachado' };
+  // Sangramento: cheiro em volta de quem sangra (smell.bleeding_radius / bleeding_attraction, listas
+  // por nível) e gotas no chão a cada 2,5 / 1,5 / 0,8 blocos com cheiro 1 / 1,5 / 2.
+  const BLEED = [null, { n: 'leve', r: 8, a: 30, gap: 2.5, scent: 1 }, { n: 'moderado', r: 16, a: 50, gap: 1.5, scent: 1.5 },
+    { n: 'grave', r: 24, a: 70, gap: 0.8, scent: 2 }];
+  const bleedLevel = () => player ? +$('bleed').value : 0;
+  function playerGait() {
+    if (keys.has('shift')) return 'crouch';
+    if (sprintToggle) return 'sprint';
+    if (clickGait && player && (player.route.length || Math.hypot(player.tx - player.x, player.ty - player.y) > 0.1)) return clickGait;
+    return $('gait').value;
+  }
   function playerTick() {
-    const p = player, gaitSel = $('gait').value;
+    const p = player;
     let kx = 0, ky = 0;
     if (keys.has('w') || keys.has('arrowup')) ky--; if (keys.has('s') || keys.has('arrowdown')) ky++;
     if (keys.has('a') || keys.has('arrowleft')) kx--; if (keys.has('d') || keys.has('arrowright')) kx++;
-    const gait = keys.has('shift') ? 'sprint' : gaitSel;
+    if (kx || ky) clickGait = null;
+    const gait = playerGait();
     const sp = { walk: 0.215, sprint: 0.28, crouch: 0.065 }[gait];
     const ox = p.x, oy = p.y;
     if (kx || ky) { const l = Math.hypot(kx, ky); step(p, p.x + kx / l, p.y + ky / l, sp); p.tx = p.x; p.ty = p.y; p.route = []; }
@@ -1158,7 +1215,12 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       if (Math.hypot(p.tx - p.x, p.ty - p.y) > 0.1) { if (!step(p, p.tx, p.ty, sp)) { p.tx = p.x; p.ty = p.y; p.route = []; } }
     }
     p.moving = Math.hypot(p.x - ox, p.y - oy) > 0.01;
-    p.sprint = p.moving && gait === 'sprint'; p.crouch = gait === 'crouch';
+    p.sprint = p.moving && gait === 'sprint'; p.crouch = gait === 'crouch'; p.gait = gait;
+    const bl = BLEED[bleedLevel()];
+    if (bl && p.moving) {
+      p.bleedAcc = (p.bleedAcc || 0) + Math.hypot(p.x - ox, p.y - oy);
+      if (p.bleedAcc >= bl.gap) { p.bleedAcc = 0; drops.push({ x: p.x, y: p.y, t, scent: bl.scent, src: 'P' }); }
+    }
     if (p.moving && ++p.stepT >= 7) {
       p.stepT = 0; const c = SOUNDS.passos_jogador; let r = lerp(0.15, c.min, c.max);
       if (p.sprint) r *= cfg('hearing.sprint_multiplier'); if (p.crouch) r *= cfg('hearing.crouch_multiplier');
@@ -1171,7 +1233,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   function tick() {
     t++; pathBudget = cfg('states.path_budget_per_tick') + animals.length;
     if (player) playerTick();
-    lightTick(); corpseSmellTick(); hordeRefresh();
+    lightTick(); bleedTick(); corpseSmellTick(); hordeRefresh();
     for (const a of animals.slice()) if (animals.includes(a)) { if (isHuman(a)) humanTick(a); else animalTick(a); }
     for (const z of zombies) {
       z.st++; if (z.repath > 0) z.repath--; if (z.attackCd > 0) z.attackCd--;
@@ -1226,6 +1288,12 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       sceneTimer = [{ at: 110, fn: () => { if (!player) return; player.x = z.x - 4; player.y = z.y - 8; player.tx = player.x; player.ty = player.y + 15; $('gait').value = 'sprint'; } },
         { at: 180, fn: () => { $('gait').value = 'walk'; } }];
     } },
+    sangue: { n: 'Rastro de sangue', d: 'Noite. Você passa sangrando (moderado) atrás de um zumbi que olha para o outro lado. Ele sente o cheiro do sangue (raio 16) e depois segue as gotas no sentido em que você andou, sempre para a gota mais nova. Mude o ferimento em Você para comparar: leve deixa menos gotas e cheiro mais curto.', f() {
+      env.night = true;
+      const z = addZombie(30, 44, 'zombie', false); z.look = Math.PI / 2;
+      makePlayer(8, 30); $('bleed').value = '2';
+      sceneTimer = [{ at: 20, fn: () => { if (!player) return; player.tx = 70; player.ty = 30; player.route = [{ x: 70, y: 56 }, { x: 92, y: 56 }]; } }];
+    } },
     horda: { n: 'Horda e luz', d: 'Você parado à direita; uma base acesa no meio do caminho. O bando com líder vem do canto e não troca a ordem pela luz.', f() {
       env.night = true; makePlayer(86, 32);
       grid[idx(48, 18)] = FIRE; [[46, 16], [50, 16], [46, 20], [50, 20]].forEach(([x, y]) => grid[idx(x, y)] = TORCH);
@@ -1246,7 +1314,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   };
   let scene = 'casa';
   function loadScene(k) {
-    scene = k; reset(); sceneTimer = []; keys.clear(); $('gait').value = 'walk'; SCENES[k].f();
+    scene = k; reset(); sceneTimer = []; keys.clear(); sprintToggle = false; $('gait').value = 'walk'; $('bleed').value = '0'; SCENES[k].f();
     $('scene').value = k; $('scene-d').textContent = SCENES[k].d;
     $('night').checked = env.night; $('rain').checked = env.rain; $('thunder').checked = env.thunder;
     selected = zombies[0] || player || null; addLog(`Cenário: ${SCENES[k].n}`); renderInfo();
@@ -1280,6 +1348,25 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     ctx.fillStyle = C.hostile; ctx.globalAlpha = 0.12 * alpha; ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); ctx.arc(z.x * c, z.y * c, range * f, z.look - cen, z.look + cen); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1;
   }
+  // Chuva: escurece e cai em riscos; tempestade: mais escura, chuva mais forte e relâmpagos de vez em quando.
+  const RAIN = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8 }));
+  let flashUntil = 0, nextFlash = 0;
+  function drawWeather(c) {
+    if (!env.rain && !env.thunder) return;
+    const w = W * c, h = H * c, storm = env.thunder, now = performance.now();
+    ctx.fillStyle = storm ? 'rgba(10,16,30,.30)' : 'rgba(30,45,65,.16)'; ctx.fillRect(0, 0, w, h);
+    const n = storm ? RAIN.length : RAIN.length * .55 | 0, len = (storm ? 1.6 : 1.1) * c, sp = running ? now / (storm ? 420 : 600) : 0;
+    ctx.strokeStyle = env.night ? 'rgba(190,210,235,.38)' : 'rgba(70,95,130,.45)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const d = RAIN[i], y = ((d.y + sp * d.s) % 1) * (h + len) - len, x = ((d.x + (storm ? .2 : .08) * ((d.y + sp * d.s) % 1)) % 1) * w;
+      ctx.moveTo(x, y); ctx.lineTo(x - (storm ? .45 : .2) * len, y + len);
+    }
+    ctx.stroke();
+    if (storm && running) {
+      if (now > nextFlash) { flashUntil = now + 140 + Math.random() * 120; nextFlash = now + 3500 + Math.random() * 6000; }
+      if (now < flashUntil) { ctx.fillStyle = 'rgba(235,240,255,' + (0.35 * (flashUntil - now) / 260).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
+    }
+  }
   function draw() {
     const c = cell, night = env.night;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1294,12 +1381,15 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     if ($('show-smell').checked && player) {
       const r = cfg('smell.human_radius') * (env.rain || env.thunder ? cfg('smell.rain_human_multiplier') : 1);
       ctx.fillStyle = C.blood; ctx.globalAlpha = 0.08; circle(player.x * c, player.y * c, r * c); ctx.fill(); ctx.globalAlpha = 1;
+      const bl = BLEED[bleedLevel()];
+      if (bl) { ctx.strokeStyle = C.blood; ctx.globalAlpha = 0.5; ctx.setLineDash([4, 4]); circle(player.x * c, player.y * c, bl.r * c); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const v = grid[y * W + x]; if (!v) continue; const px = x * c, py = y * c;
       if (v === STONE) { ctx.fillStyle = '#7C8580'; ctx.fillRect(px, py, c, c); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(px, py + c * .8, c, c * .2); }
       else if (v === GLASS) { ctx.fillStyle = 'rgba(150,205,230,.55)'; ctx.fillRect(px, py, c, c); ctx.strokeStyle = 'rgba(70,140,170,.9)'; ctx.strokeRect(px + .5, py + .5, c - 1, c - 1); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(px + c * .25, py + c * .7); ctx.lineTo(px + c * .6, py + c * .3); ctx.stroke(); }
       else if (v === DOOR) { ctx.fillStyle = '#9A6A3A'; ctx.fillRect(px, py, c, c); ctx.fillStyle = '#6E4724'; ctx.fillRect(px + c * .42, py, c * .16, c); }
+      else if (v === DOOR_OPEN) { ctx.fillStyle = 'rgba(154,106,58,.22)'; ctx.fillRect(px, py, c, c); ctx.fillStyle = '#9A6A3A'; ctx.fillRect(px, py, c * .2, c); ctx.strokeStyle = 'rgba(154,106,58,.7)'; ctx.setLineDash([2, 2]); ctx.strokeRect(px + .5, py + .5, c - 1, c - 1); ctx.setLineDash([]); }
       else if (v === WOOL) { ctx.fillStyle = '#EDE6D6'; ctx.fillRect(px, py, c, c); ctx.strokeStyle = 'rgba(120,100,70,.35)'; ctx.strokeRect(px + .5, py + .5, c - 1, c - 1); }
       else if (v === FENCE) { ctx.strokeStyle = '#8A6440'; ctx.lineWidth = Math.max(1.5, c * .18); ctx.beginPath(); ctx.moveTo(px + c * .5, py + c * .1); ctx.lineTo(px + c * .5, py + c * .9); ctx.moveTo(px + c * .1, py + c * .5); ctx.lineTo(px + c * .9, py + c * .5); ctx.stroke(); ctx.lineWidth = 1; }
       else if (v === FIRE) { ctx.fillStyle = '#D9622B'; ctx.fillRect(px + 1, py + 1, c - 2, c - 2); ctx.fillStyle = '#F4B13E'; circle(px + c / 2, py + c / 2, c * .22); ctx.fill(); if (!night) { ctx.fillStyle = 'rgba(140,140,140,.45)'; circle(px + c * .5, py - c * .5, c * .55); ctx.fill(); circle(px + c * .9, py - c * 1.2, c * .45); ctx.fill(); } }
@@ -1320,6 +1410,12 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     }
     if ($('show-paths').checked) { ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.35; for (const z of zombies) if (z.path.length && (z === sz || !sz)) { ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); for (const n of z.path) ctx.lineTo(n.x * c, n.y * c); ctx.stroke(); } ctx.globalAlpha = 1; }
     if (know && zombies.some(z => z.horde)) { ctx.strokeStyle = C.feed; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo((know.x - .8) * c, (know.y - .8) * c); ctx.lineTo((know.x + .8) * c, (know.y + .8) * c); ctx.moveTo((know.x + .8) * c, (know.y - .8) * c); ctx.lineTo((know.x - .8) * c, (know.y + .8) * c); ctx.stroke(); ctx.lineWidth = 1; }
+    if (drops.length) { // gotas de sangue: mais escuras e menores com a idade
+      const keep = cfg('smell.trail_seconds') * 20;
+      for (const d of drops) { const f = 1 - Math.min(1, (t - d.t) / keep); ctx.fillStyle = '#B3261B'; ctx.globalAlpha = 0.25 + 0.7 * f;
+        circle(d.x * c, d.y * c, Math.max(1.5, c * (0.12 + 0.06 * d.scent) * (0.6 + 0.4 * f))); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
     for (const k of corpses) {
       ctx.fillStyle = '#6B1A14'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(k.x * c, k.y * c, c * .7, c * .45, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
       ctx.fillStyle = C.feed; ctx.fillRect((k.x - .7) * c, (k.y + .7) * c, 1.4 * c * k.meat / k.max, 2.5);
@@ -1348,10 +1444,14 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     if (player) {
       const p = player, r = Math.max(5, c * .62);
       if ($('torch').checked && night) { const gr = ctx.createRadialGradient(p.x * c, p.y * c, 0, p.x * c, p.y * c, 6 * c); gr.addColorStop(0, 'rgba(240,190,80,.25)'); gr.addColorStop(1, 'rgba(240,190,80,0)'); ctx.fillStyle = gr; ctx.fillRect((p.x - 6) * c, (p.y - 6) * c, 12 * c, 12 * c); }
+      if (p.sprint) { ctx.strokeStyle = C.blood; ctx.globalAlpha = .45; ctx.lineWidth = 2; const a = Math.atan2(p.ty - p.y, p.tx - p.x) + Math.PI;
+        for (const o of [-.35, 0, .35]) { ctx.beginPath(); ctx.moveTo((p.x + Math.cos(a + o) * .9) * c, (p.y + Math.sin(a + o) * .9) * c); ctx.lineTo((p.x + Math.cos(a + o) * 1.6) * c, (p.y + Math.sin(a + o) * 1.6) * c); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.lineWidth = 1; }
       ctx.fillStyle = C.blood; circle(p.x * c, p.y * c, p.crouch ? r * .8 : r); ctx.fill();
       ctx.strokeStyle = p === selected ? C.ink : '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
       if (Math.hypot(p.tx - p.x, p.ty - p.y) > 0.3) { ctx.strokeStyle = C.blood; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(p.x * c, p.y * c); ctx.lineTo(p.tx * c, p.ty * c); ctx.stroke(); ctx.setLineDash([]); }
     }
+    drawWeather(c);
     if (hover && tool !== 'sel' && tool !== 'walk') { ctx.strokeStyle = C.ink; ctx.globalAlpha = .6; ctx.strokeRect((hover.x | 0) * c + .5, (hover.y | 0) * c + .5, c - 1, c - 1); ctx.globalAlpha = 1; }
   }
 
@@ -1388,6 +1488,10 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       <div><b>${stats.broken}</b><span>blocos quebrados</span></div><div><b>${stats.switches}</b><span>trocas de destino</span></div>`;
     $('log').innerHTML = log.slice(0, 30).map(l => `<li>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`).join('');
     $('clock').textContent = `${fmt(t / 20)} s · ${env.night ? 'noite' : 'dia'}${env.thunder ? ' · tempestade' : env.rain ? ' · chuva' : ''}`;
+    const g = player ? player.gait || playerGait() : null, bl = BLEED[bleedLevel()];
+    $('pstate').innerHTML = !player ? '' : `<span class="you">Você</span><span>${player.moving ? GAIT_N[g] : g === 'crouch' ? 'Agachado, parado' : 'Parado'}</span>`
+      + (sprintToggle ? '<span>corrida ligada (Ctrl)</span>' : '') + (bl ? `<span class="bleed">Sangrando ${bl.n}</span>` : '')
+      + ($('torch').checked ? '<span>tocha na mão</span>' : '') + (player.hits ? `<span>${player.hits} golpes levados</span>` : '');
     const rs = $('runstate'); rs.textContent = running ? `rodando ${speed}×` : 'pausado'; rs.classList.toggle('paused', !running);
   }
 
@@ -1475,13 +1579,41 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       terrainChanged({ x, y });
     }
   }
+  // Porta: clicar abre e fecha (com Selecionar, Jogador, Andar até ou Porta; tecla Q abre a mais perto de você).
+  // Aberta: todos passam e veem através; o som de porta vai para os zumbis como no jogo.
+  function toggleDoor(p, silent) {
+    const cx = (p.x | 0) + .5, cy = (p.y | 0) + .5, v = cellAt(p.x, p.y);
+    if (v !== DOOR && v !== DOOR_OPEN) return false;
+    if (v === DOOR_OPEN && [player, ...zombies, ...animals].some(e => e && Math.abs(e.x - cx) < .8 && Math.abs(e.y - cy) < .8)) {
+      addLog('Tem alguém no vão da porta'); return true;
+    }
+    grid[idx(p.x, p.y)] = v === DOOR ? DOOR_OPEN : DOOR;
+    terrainChanged({ x: cx, y: cy });
+    for (const z of zombies) if (z.path.length) z.path = [];
+    if (player && dist(player, { x: cx, y: cy }) < 4) {
+      const c = SOUNDS.portas_conteineres; emitSound(cx, cy, 'portas_conteineres', lerp(0.5, c.min, c.max), c.a, 'P');
+    }
+    if (!silent) addLog(v === DOOR ? 'Porta aberta' : 'Porta fechada');
+    return true;
+  }
+  function nearestDoor() {
+    if (!player) return null; let best = null, bd = 2.5;
+    for (let y = Math.max(0, (player.y | 0) - 3); y <= Math.min(H - 1, (player.y | 0) + 3); y++)
+      for (let x = Math.max(0, (player.x | 0) - 3); x <= Math.min(W - 1, (player.x | 0) + 3); x++) {
+        const v = grid[y * W + x]; if (v !== DOOR && v !== DOOR_OPEN) continue;
+        const d = dist(player, { x: x + .5, y: y + .5 }); if (d <= bd) { bd = d; best = { x: x + .5, y: y + .5 }; }
+      }
+    return best;
+  }
   function down(e) {
     const p = worldPos(e);
     if (e.button === 2 || tool === 'erase') {
       const ent = entityAt(p); if (ent) { removeEntity(ent); renderInfo(); return; }
       painting = { v: EMPTY, last: p }; paintLine(p, p, EMPTY); return;
     }
-    if (tool === 'sel') { const ent = entityAt(p); selected = ent; if (ent) dragging = ent; renderInfo(); return; }
+    if (tool === 'sel') { const ent = entityAt(p); if (!ent && toggleDoor(p)) return; selected = ent; if (ent) dragging = ent; renderInfo(); return; }
+    if ((tool === 'player' || tool === 'walk') && toggleDoor(p)) return;
+    if (tool === 'player' || tool === 'walk') clickGait = e.ctrlKey || e.metaKey ? 'sprint' : e.shiftKey ? 'crouch' : null;
     if (tool === 'player') {
       const ent = entityAt(p, 'p'); if (ent) { removeEntity(ent); renderInfo(); return; }
       if (!walkable(p.x, p.y)) return;
@@ -1501,6 +1633,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       emitSound(p.x, p.y, k, c.max, c.a, src); addLog(`Som: ${c.n} (raio ${c.max}, atração ${c.a})`); return;
     }
     const v = TOOL_BLOCK[tool];
+    if (v === DOOR && toggleDoor(p)) return; // porta existente: abre ou fecha (Apagar ou botão direito tira)
     if (v !== undefined) {
       const cur = cellAt(p.x, p.y), val = cur === v ? EMPTY : v; // clicar no mesmo bloco tira
       painting = { v: val, last: p, single: v === TORCH || v === FIRE }; paintLine(p, p, val);
@@ -1546,7 +1679,10 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
     const el = e.target || {}, tag = el.tagName || '';
     if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && el.type !== 'checkbox' && el.type !== 'range')) return;
     const k = e.key.toLowerCase();
+    if (k === 'control') { if (player && !e.repeat) { sprintToggle = !sprintToggle; renderInfo(); } return; }
+    if (e.ctrlKey && player && k.startsWith('arrow')) { e.preventDefault(); keys.add(k); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'q') { const d = nearestDoor(); if (d) toggleDoor(d); else if (player) addLog('Nenhuma porta perto de você'); return; }
     if (k.startsWith('arrow') && el.type === 'range') return;
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
       if (player) { if (k !== 'shift') e.preventDefault(); keys.add(k); }
