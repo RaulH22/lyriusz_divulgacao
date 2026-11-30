@@ -192,18 +192,17 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
       <div class="row"><button class="btn" id="horde" type="button">Chamar horda de evento</button><button class="btn" id="clear-z" type="button">Tirar zumbis</button></div>
     </div>
 
-    <div class="grp params">
+    <div class="grp params" hidden>
       <h2>Valores da IA</h2>
-      <p class="desc">Mexa nos números e veja como o zumbi muda. Barra vermelha = diferente do padrão; duplo clique no nome volta ao padrão. Fica salvo neste navegador.</p>
+      <p class="desc">Nomes = chaves do config (passe o mouse). Barra vermelha = diferente do padrão; duplo clique no nome volta ao padrão. Fica salvo neste navegador.</p>
       <input class="filter" id="flt" type="search" placeholder="Filtrar (ex.: vidro, luz, horda, cheiro)" aria-label="Filtrar valores">
       <div id="params"></div>
-      <div class="row"><button class="btn" id="defaults" type="button">Voltar aos padrões</button></div>
     </div>
 
     <div class="grp" hidden>
       <h2>Aplicar no jogo · <span id="nchg">0</span> mudanças</h2>
       <textarea class="export" id="export" readonly aria-label="Comandos para aplicar no jogo"></textarea>
-      <div class="row"><button class="btn" id="copy" type="button">Copiar comandos</button></div>
+      <div class="row"><button class="btn" id="copy" type="button">Copiar comandos</button><button class="btn" id="defaults" type="button">Voltar aos padrões</button></div>
       <p class="hint">Cole no chat do jogo (operador), uma linha por vez, ou no console sem a barra. Para voltar uma: <code>/sh config reset &lt;chave&gt;</code>.</p>
     </div>
 
@@ -406,7 +405,7 @@ textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); b
   const DEF = {}, P = {};
   for (const [, k, , d] of PARAMS) { DEF[k] = d; P[k] = d; }
   const STORE = 'sh-sim2-params';
-  try { const s = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k in s) if (k in P && typeof s[k] === typeof DEF[k]) P[k] = s[k]; } catch (_) {}
+  if (false) try { const s = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k in s) if (k in P && typeof s[k] === typeof DEF[k]) P[k] = s[k]; } catch (_) {}
   const cfg = k => P[k];
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (_) {} };
 
