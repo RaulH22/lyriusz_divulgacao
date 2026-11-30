@@ -1,0 +1,1599 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador da IA · LyriusZ</title>
+<meta name="description" content="Veja como os zumbis do LyriusZ enxergam, escutam e farejam: o cérebro deles rodando no navegador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #EDF0EE; --surface: #F8FAF8; --ink: #1B2320; --muted: #56625D; --line: #C6CEC9; --faint: #DDE3DF;
+  --blood: #8E1B12;
+  --calm: #4F6F84; --alert: #A86A12; --hostile: #A3241A; --feed: #5F6E22; --stop: #6E6876;
+  --ground-day: #DCE3D6; --ground-night: #2A312D; --grid-day: rgba(40,60,50,.10); --grid-night: rgba(220,230,225,.06);
+  --display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111513; --surface: #191E1C; --ink: #E3E8E5; --muted: #97A39D; --line: #34403B; --faint: #232A27;
+  --blood: #E25C4E; --calm: #8DB0C6; --alert: #E2A54A; --hostile: #EA6A5E; --feed: #AABB62; --stop: #ADA6B6;
+  --ground-day: #3A4339; --ground-night: #151A17; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111513; --surface: #191E1C; --ink: #E3E8E5; --muted: #97A39D; --line: #34403B; --faint: #232A27;
+  --blood: #E25C4E; --calm: #8DB0C6; --alert: #E2A54A; --hostile: #EA6A5E; --feed: #AABB62; --stop: #ADA6B6;
+  --ground-day: #3A4339; --ground-night: #151A17; color-scheme: dark }
+
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); overflow: hidden }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; text-transform: uppercase }
+h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: .02em }
+h2 { font-size: 1.02rem; font-weight: 600; letter-spacing: .08em; color: var(--muted) }
+h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: .04em }
+p { margin: 0 }
+code, .mono { font-family: var(--mono); font-size: .84em }
+.muted { color: var(--muted) }
+.eyebrow { font: 600 .72rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--blood) }
+a { color: inherit }
+button, select, input { font: inherit; color: inherit }
+:focus-visible { outline: 2px solid var(--blood); outline-offset: 2px }
+
+.app { display: grid; grid-template-columns: 360px minmax(0, 1fr); height: 100vh; height: 100dvh }
+
+/* Coluna esquerda: ajustes */
+.side { overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 16px 16px 48px;
+  display: flex; flex-direction: column; gap: 16px; overscroll-behavior: contain }
+.brand { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 2px solid var(--ink) }
+.brand a.back { font-size: .86rem; color: var(--muted); text-decoration: none }
+.brand a.back:hover { color: var(--ink); text-decoration: underline }
+.grp { display: grid; gap: 8px }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.btn { font: 600 .84rem/1 var(--body); background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 8px 10px; cursor: pointer; color: var(--ink) }
+.btn:hover { border-color: var(--ink) }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+select.sel { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 7px 8px; min-width: 0 }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; cursor: pointer }
+.chk input { accent-color: var(--blood) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden }
+.seg button { border: 0; background: transparent; padding: 7px 10px; font: 600 .82rem/1 var(--mono); cursor: pointer; color: var(--muted) }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface) }
+.desc { font-size: .86rem; color: var(--muted) }
+.hint { font-size: .8rem; color: var(--muted) }
+.hint kbd { font: 600 .72rem var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--bg) }
+
+.filter { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg) }
+.params details { border-top: 1px solid var(--line) }
+.params summary { font: 600 .95rem var(--display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; padding: 8px 0;
+  display: flex; justify-content: space-between; align-items: center; list-style: none }
+.params summary::-webkit-details-marker { display: none }
+.params summary::after { content: "+"; font: 600 1rem var(--mono); color: var(--muted) }
+.params details[open] summary::after { content: "−" }
+.params summary .n { font: .72rem var(--mono); color: var(--blood); margin-left: auto; margin-right: 10px }
+.prm { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 0 8px; padding: 5px 0 5px 9px; font-size: .86rem;
+  border-left: 3px solid transparent }
+.prm label { color: var(--muted); overflow-wrap: anywhere; cursor: default }
+.prm output { font: .78rem var(--mono); text-align: right; font-variant-numeric: tabular-nums }
+.prm input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--blood) }
+.prm.bool { grid-template-columns: minmax(0, 1fr) auto }
+.prm.chg { border-left-color: var(--blood) }
+.prm.chg label { color: var(--ink); font-weight: 600 }
+.prm code { display: block; font-size: .68rem; color: var(--muted); opacity: .8 }
+textarea.export { width: 100%; min-height: 96px; font: .76rem/1.5 var(--mono); background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical }
+
+/* Coluna direita: o mapa */
+.main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0 }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 8px 12px; background: var(--surface);
+  border-bottom: 1px solid var(--line) }
+.tool { display: inline-flex; align-items: center; gap: 6px; font: 600 .82rem/1 var(--body); padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; color: var(--ink) }
+.tool:hover { border-color: var(--ink) }
+.tool[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+.tool i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.25) }
+.tool kbd { font: .66rem var(--mono); opacity: .6 }
+.tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px }
+.toolopt { display: inline-flex; gap: 6px; align-items: center; margin-left: 4px }
+.board { position: relative; min-height: 0; display: grid; place-items: center; padding: 12px; overflow: hidden }
+.board canvas { display: block; touch-action: none; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgba(0,0,0,.12) }
+.hud { position: absolute; top: 20px; right: 22px; display: flex; gap: 8px; align-items: center; pointer-events: none }
+.hud span { font: 600 .76rem/1 var(--mono); background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 10px }
+.hud .paused { color: var(--blood) }
+.status { position: absolute; left: 22px; bottom: 18px; font: .74rem var(--mono); color: var(--ink); pointer-events: none;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; max-width: calc(100% - 44px) }
+.status:empty { display: none }
+.info { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, 1.2fr); gap: 0; height: 200px;
+  background: var(--surface); border-top: 1px solid var(--line) }
+.info > section { overflow-y: auto; padding: 12px 14px; display: grid; gap: 8px; align-content: start; border-right: 1px solid var(--line) }
+.info > section:last-child { border-right: 0 }
+.meters { display: grid; gap: 5px }
+.meter { display: grid; grid-template-columns: 72px 1fr 36px; gap: 8px; align-items: center; font-size: .84rem }
+.bar { height: 8px; background: var(--faint); border-radius: 4px; overflow: hidden }
+.bar b { display: block; height: 100%; background: var(--c, var(--ink)) }
+.meter .v { font: .76rem var(--mono); text-align: right; font-variant-numeric: tabular-nums }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px }
+.stats div { border-top: 2px solid var(--ink); padding-top: 3px }
+.stats b { display: block; font: 700 1.25rem/1.1 var(--display); font-variant-numeric: tabular-nums }
+.stats span { font-size: .74rem; color: var(--muted) }
+.log { list-style: none; margin: 0; padding: 0; font: .72rem/1.5 var(--mono); color: var(--muted); white-space: pre-wrap }
+.log li:first-child { color: var(--ink) }
+.legend { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: .78rem; color: var(--muted) }
+.legend span { display: inline-flex; gap: 5px; align-items: center }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block }
+.tag { font: 600 .7rem/1 var(--mono); padding: 3px 6px; border-radius: 10px; border: 1px solid; white-space: nowrap }
+
+@media (max-width: 900px) {
+  body { overflow: auto }
+  .app { grid-template-columns: 1fr; height: auto }
+  .main { order: 1; grid-template-rows: auto auto auto }
+  .board { height: 68vh }
+  .info { grid-template-columns: 1fr; height: auto }
+  .info > section { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px }
+  .side { order: 2; overflow: visible; border-right: 0; border-top: 1px solid var(--line) }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================================================== ESQUERDA: AJUSTES -->
+  <aside class="side" aria-label="Ajustes do simulador">
+    <div class="brand">
+      <a class="back" href="index.html#horda">← Voltar para o LyriusZ</a>
+      <span class="eyebrow">LyriusZ · IA dos zumbis</span>
+      <h1>Simulador da IA</h1>
+      <p class="desc">O cérebro do zumbi rodando no navegador, com as mesmas regras e valores do servidor. Coloque paredes, tochas e sons, e veja o que o zumbi faz. Visto de cima: 1 quadrado = 1 bloco, 20 ticks por segundo.</p>
+    </div>
+
+    <div class="grp">
+      <h2>Cenário</h2>
+      <div class="row"><select class="sel" id="scene" aria-label="Cenário" style="flex:1"></select><button class="btn" id="reset" type="button">Recomeçar</button></div>
+      <p class="desc" id="scene-d"></p>
+    </div>
+
+    <div class="grp">
+      <h2>Tempo</h2>
+      <div class="row">
+        <button class="btn primary" id="play" type="button">Pausar</button>
+        <button class="btn" id="step" type="button">+1 s</button>
+        <div class="seg" role="group" aria-label="Velocidade" id="speed">
+          <button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="2" aria-pressed="false">2×</button><button type="button" data-v="5" aria-pressed="false">5×</button><button type="button" data-v="10" aria-pressed="false">10×</button>
+        </div>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="night"> Noite</label>
+        <label class="chk"><input type="checkbox" id="rain"> Chuva</label>
+        <label class="chk"><input type="checkbox" id="thunder"> Tempestade</label>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h2>Você</h2>
+      <div class="row">
+        <select class="sel" id="gait" aria-label="Seu jeito de andar"><option value="walk">Andando</option><option value="sprint">Correndo</option><option value="crouch">Agachado</option></select>
+        <label class="chk"><input type="checkbox" id="torch"> Tocha na mão</label>
+        <button class="btn" id="shoot" type="button">Atirar</button>
+      </div>
+      <p class="hint">Mova com <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou as setas; <kbd>Shift</kbd> corre. <kbd>F</kbd> atira, <kbd>Espaço</kbd> pausa. A ferramenta <b>Andar até</b> leva você ao ponto clicado.</p>
+    </div>
+
+    <div class="grp">
+      <h2>Mostrar</h2>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="show-cones"> Cone de todos</label>
+        <label class="chk"><input type="checkbox" id="show-paths" checked> Caminhos</label>
+        <label class="chk"><input type="checkbox" id="show-smell"> Cheiro humano</label>
+      </div>
+      <div class="row"><button class="btn" id="horde" type="button">Chamar horda de evento</button><button class="btn" id="clear-z" type="button">Tirar zumbis</button></div>
+    </div>
+
+    <div class="grp params">
+      <h2>Valores da IA</h2>
+      <p class="desc">Mexa nos números e veja como o zumbi muda. Barra vermelha = diferente do padrão; duplo clique no nome volta ao padrão. Fica salvo neste navegador.</p>
+      <input class="filter" id="flt" type="search" placeholder="Filtrar (ex.: vidro, luz, horda, cheiro)" aria-label="Filtrar valores">
+      <div id="params"></div>
+      <div class="row"><button class="btn" id="defaults" type="button">Voltar aos padrões</button></div>
+    </div>
+
+    <div class="grp" hidden>
+      <h2>Aplicar no jogo · <span id="nchg">0</span> mudanças</h2>
+      <textarea class="export" id="export" readonly aria-label="Comandos para aplicar no jogo"></textarea>
+      <div class="row"><button class="btn" id="copy" type="button">Copiar comandos</button></div>
+      <p class="hint">Cole no chat do jogo (operador), uma linha por vez, ou no console sem a barra. Para voltar uma: <code>/sh config reset &lt;chave&gt;</code>.</p>
+    </div>
+
+    <div class="grp">
+      <h2>O que o simulador simplifica</h2>
+      <p class="hint">Chão plano sem altura: sem pulo, queda, água, cerco cavando, máscaras de cheiro e rastro de sangue. Caminho em grade com os custos do jogo (fogo, vidro 4, porta 12). O dano do zumbi é 3 e a vida dos animais é a do vanilla. O som que se repete no mesmo lugar não cresce. As luzes só são procuradas perto do jogador, como no jogo: sem jogador no mapa, a luz não atrai. No jogo os números podem variar um pouco.</p>
+    </div>
+  </aside>
+
+  <!-- ===================================================== DIREITA: MAPA -->
+  <main class="main">
+    <div class="tools" role="toolbar" aria-label="Ferramentas">
+      <button class="tool" type="button" data-tool="sel" aria-pressed="true">Selecionar <kbd>V</kbd></button>
+      <span class="sep"></span>
+      <button class="tool" type="button" data-tool="player" aria-pressed="false"><i style="background:var(--blood)"></i>Jogador <kbd>J</kbd></button>
+      <button class="tool" type="button" data-tool="walk" aria-pressed="false">Andar até <kbd>K</kbd></button>
+      <button class="tool" type="button" data-tool="zombie" aria-pressed="false"><i style="background:var(--calm)"></i>Zumbi <kbd>Z</kbd></button>
+      <button class="tool" type="button" data-tool="animal" aria-pressed="false"><i style="background:#8A6440"></i>Animal <kbd>N</kbd></button>
+      <button class="tool" type="button" data-tool="corpse" aria-pressed="false"><i style="background:#6B1A14"></i>Cadáver</button>
+      <span class="sep"></span>
+      <button class="tool" type="button" data-tool="torch" aria-pressed="false"><i style="background:#E9B23A;border-radius:50%"></i>Tocha <kbd>T</kbd></button>
+      <button class="tool" type="button" data-tool="fire" aria-pressed="false"><i style="background:#D9622B"></i>Fogueira</button>
+      <button class="tool" type="button" data-tool="stone" aria-pressed="false"><i style="background:#7C8580"></i>Parede <kbd>P</kbd></button>
+      <button class="tool" type="button" data-tool="glass" aria-pressed="false"><i style="background:#A8D4E6"></i>Vidro <kbd>G</kbd></button>
+      <button class="tool" type="button" data-tool="door" aria-pressed="false"><i style="background:#9A6A3A"></i>Porta</button>
+      <button class="tool" type="button" data-tool="fence" aria-pressed="false"><i style="background:transparent;border:2px solid #8A6440"></i>Cerca</button>
+      <button class="tool" type="button" data-tool="wool" aria-pressed="false"><i style="background:#EDE6D6"></i>Lã</button>
+      <span class="sep"></span>
+      <button class="tool" type="button" data-tool="sound" aria-pressed="false"><i style="background:transparent;border:2px solid var(--alert);border-radius:50%"></i>Som <kbd>O</kbd></button>
+      <button class="tool" type="button" data-tool="erase" aria-pressed="false">Apagar <kbd>E</kbd></button>
+      <span class="toolopt" id="toolopt">
+        <select class="sel" id="opt-zombie" aria-label="Tipo de zumbi" hidden><option value="zombie">Comum</option><option value="runner">Corredor</option><option value="screamer">Gritador</option><option value="brute">Brutamontes</option></select>
+        <select class="sel" id="opt-animal" aria-label="Tipo de animal" hidden></select>
+        <select class="sel" id="opt-sound" aria-label="Som" hidden></select>
+      </span>
+    </div>
+
+    <div class="board" id="board">
+      <canvas id="cv" aria-label="Mapa do simulador visto de cima. Clique para usar a ferramenta escolhida; botão direito apaga."></canvas>
+      <div class="hud"><span id="clock">0,0 s</span><span id="runstate">rodando</span></div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="info">
+      <section aria-label="Selecionado" id="insp"></section>
+      <section aria-label="Números">
+        <div class="stats" id="stats"></div>
+        <div class="legend">
+          <span><i style="background:var(--calm)"></i>calmo</span><span><i style="background:var(--alert)"></i>atento</span>
+          <span><i style="background:var(--hostile)"></i>hostil</span><span><i style="background:var(--feed)"></i>horda / comendo</span>
+          <span><i style="background:var(--stop)"></i>parado</span>
+        </div>
+      </section>
+      <section aria-label="Acontecimentos"><h3>Acontecimentos</h3><ul class="log" id="log"></ul></section>
+    </div>
+  </main>
+</div>
+
+<script>
+/* Simulador da IA dos zumbis . Porta simplificada de ZombieBrain, Vision, HearingEvents,
+   LightBeacons, HordeEvents, PreyFlee, AnimalAllies e CorpseEntity: mesmas contas e mesmas chaves do config. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), board = $('board');
+  const W = 96, H = 64, N = W * H;
+
+  // ------------------------------------------------------------------ blocos
+  const EMPTY = 0, STONE = 1, FIRE = 2, TORCH = 3, GLASS = 4, DOOR = 5, WOOL = 6, FENCE = 7;
+  // see: deixa ver (forma visual vazia: vidro, cerca baixa); muffle: isSolidRender (abafa som); wool: bloqueia o som.
+  const BLK = {
+    [STONE]: { n: 'Pedra', walk: false, see: false, muffle: true },
+    [FIRE]: { n: 'Fogueira', walk: true, see: true, light: true, hazard: true },
+    [TORCH]: { n: 'Tocha', walk: true, see: true, light: true },
+    [GLASS]: { n: 'Vidro', walk: false, see: true, brk: 'fragile', hits: 3 },
+    [DOOR]: { n: 'Porta de madeira', walk: false, see: false, brk: 'sturdy', hits: 20 },
+    [WOOL]: { n: 'Lã', walk: false, see: false, muffle: true, wool: true },
+    [FENCE]: { n: 'Cerca', walk: false, see: true, reachOver: true },
+  };
+  const TOOL_BLOCK = { stone: STONE, fire: FIRE, torch: TORCH, glass: GLASS, door: DOOR, wool: WOOL, fence: FENCE };
+
+  // ------------------------------------------------------------------ parâmetros (chaves reais do config)
+  // [grupo, chave, rótulo, padrão, min, max, passo]  (padrão booleano = caixa de marcar)
+  const PARAMS = [
+    ['Visão', 'vision.range_light', 'Alcance no claro', 24, 4, 64, 1],
+    ['Visão', 'vision.range_dark', 'Alcance no escuro', 16, 2, 48, 1],
+    ['Visão', 'vision.cone_degrees', 'Cone (graus)', 120, 30, 360, 5],
+    ['Visão', 'vision.center_degrees', 'Centro (meio-ângulo)', 30, 5, 90, 1],
+    ['Visão', 'vision.gain_center', 'Alerta no centro /s', 200, 10, 600, 10],
+    ['Visão', 'vision.gain_periphery', 'Alerta na periferia /s', 50, 5, 300, 5],
+    ['Visão', 'vision.edge_factor', 'Fração do ganho na borda', 0.25, 0, 1, 0.05],
+    ['Visão', 'vision.still_multiplier', 'Alvo parado ×', 0.5, 0, 2, 0.05],
+    ['Visão', 'vision.sprinting_multiplier', 'Alvo correndo ×', 1.5, 0, 4, 0.1],
+    ['Visão', 'vision.sprint_periphery_multiplier', 'Correndo na periferia ×', 2, 0, 5, 0.1],
+    ['Visão', 'vision.crouch_range_multiplier', 'Agachado: alcance ×', 0.5, 0, 1, 0.05],
+    ['Visão', 'vision.rain_multiplier', 'Chuva: alcance ×', 0.8, 0, 1, 0.05],
+    ['Visão', 'vision.thunder_multiplier', 'Tempestade: alcance ×', 0.6, 0, 1, 0.05],
+    ['Visão', 'vision.decay', 'Alerta perdido /s', 25, 0, 200, 5],
+    ['Visão', 'vision.glance_alert', 'Relance: para e olha a partir de', 30, 0, 100, 5],
+    ['Visão', 'brain.touch_distance', 'Esbarrão: percebe fora do cone', 1.5, 0, 4, 0.1],
+    ['Audição', 'hearing.near_multiplier', 'Som ao lado ×', 2.5, 0, 6, 0.1],
+    ['Audição', 'hearing.edge_multiplier', 'Som no limite do raio ×', 1, 0, 4, 0.1],
+    ['Audição', 'hearing.sprint_multiplier', 'Passos correndo: raio ×', 1.5, 1, 5, 0.1],
+    ['Audição', 'hearing.crouch_multiplier', 'Passos agachado: raio ×', 0.5, 0, 1, 0.05],
+    ['Audição', 'hearing.rain_multiplier', 'Chuva: raio dos sons ×', 0.6, 0, 1, 0.05],
+    ['Audição', 'hearing.thunder_multiplier', 'Tempestade: raio dos sons ×', 0.3, 0, 1, 0.05],
+    ['Audição', 'hearing.alert_per_attraction', 'Alerta por atração do som', 2, 0, 10, 0.5],
+    ['Audição', 'hearing.alert_cap', 'Teto do alerta só pelo som', 90, 0, 200, 5],
+    ['Audição', 'hearing.walls', 'Paredes abafam o som', true],
+    ['Audição', 'hearing.wall_factor', 'Cada parede: força do som ×', 0.5, 0, 1, 0.05],
+    ['Audição', 'hearing.wall_max_blocks', 'Paredes contadas no máximo', 3, 1, 8, 1],
+    ['Audição', 'hearing.wool_blocks', 'Lã bloqueia o som', true],
+    ['Cheiro', 'smell.human_radius', 'Cheiro humano (raio)', 6, 0, 32, 1],
+    ['Cheiro', 'smell.human_attraction', 'Cheiro humano /s', 5, 0, 50, 1],
+    ['Cheiro', 'smell.rain_human_multiplier', 'Chuva: cheiro humano ×', 0.5, 0, 1, 0.05],
+    ['Cheiro', 'smell.corpse_fresh_radius', 'Cadáver fresco (raio)', 32, 0, 128, 1],
+    ['Cheiro', 'smell.corpse_fresh_attraction', 'Cadáver fresco (atração)', 80, 0, 100, 1],
+    ['Decisão', 'states.interest_decay', 'Interesse perdido /s', 10, 0, 50, 1],
+    ['Decisão', 'states.investigate_threshold', 'Interesse para investigar', 30, 5, 100, 1],
+    ['Decisão', 'brain.give_up_interest', 'Desiste abaixo de', 10, 0, 50, 1],
+    ['Decisão', 'states.attraction_decay', 'Força do destino perdida /s', 20, 0, 100, 1],
+    ['Decisão', 'states.switch_margin', 'Margem para trocar (fração)', 0.25, 0, 2, 0.05],
+    ['Decisão', 'states.commit_seconds', 'Compromisso mínimo (s)', 3, 0, 30, 1],
+    ['Decisão', 'states.person_sound_distance', 'Som de pessoa até (blocos)', 16, 0, 64, 1],
+    ['Decisão', 'states.loud_sound_min', 'Som forte a partir de', 40, 0, 100, 5],
+    ['Decisão', 'states.habituation_seconds', 'Lugar sem graça por (s)', 180, 0, 900, 10],
+    ['Decisão', 'brain.seen_alert', 'Alerta que conta como visto', 100, 10, 200, 5],
+    ['Decisão', 'brain.keep_alert', 'Alerta para manter o alvo', 50, 0, 200, 5],
+    ['Decisão', 'brain.max_alert', 'Teto do alerta', 200, 100, 400, 10],
+    ['Decisão', 'states.lose_sight_seconds', 'Perde de vista em (s)', 5, 1, 30, 1],
+    ['Decisão', 'states.search_seconds', 'Procura por (s)', 30, 1, 120, 1],
+    ['Decisão', 'brain.decide_ticks_active', 'Tempo de reação (ticks)', 4, 1, 40, 1],
+    ['Dormente', 'states.dormant_after_seconds', 'Dorme após (s sem nada)', 180, 5, 900, 5],
+    ['Dormente', 'states.dormant_player_distance', 'Só dorme sem jogador a', 48, 0, 128, 4],
+    ['Dormente', 'states.wake_attraction', 'Acorda com atração', 40, 0, 100, 5],
+    ['Dormente', 'states.wake_player_distance', 'Acorda com jogador a', 6, 0, 32, 1],
+    ['Dormente', 'states.dormant_vision', 'Dormente: visão ×', 0.2, 0, 1, 0.05],
+    ['Dormente', 'states.dormant_hearing', 'Dormente: audição ×', 0.3, 0, 1, 0.05],
+    ['Dormente', 'states.dormant_smell', 'Dormente: olfato ×', 0.3, 0, 1, 0.05],
+    ['Movimento', 'zombie.speed', 'Velocidade do zumbi comum', 0.23, 0.05, 1, 0.01],
+    ['Movimento', 'brain.speed_wander', 'Vagando ×', 0.6, 0.1, 2, 0.05],
+    ['Movimento', 'brain.speed_investigate', 'Investigando ×', 0.85, 0.1, 2, 0.05],
+    ['Movimento', 'brain.speed_chase', 'Perseguindo ×', 1, 0.1, 2, 0.05],
+    ['Movimento', 'states.wander_distance', 'Trecho vagando (blocos)', 14, 4, 64, 1],
+    ['Movimento', 'states.wander_pause_seconds', 'Pausa vagando (s)', 4, 0, 20, 0.5],
+    ['Movimento', 'brain.direct_walk_max', 'Persegue em linha reta até', 24, 0, 64, 1],
+    ['Movimento', 'states.path_budget_per_tick', 'Caminhos novos por tick', 6, 1, 50, 1],
+    ['Ataque', 'brain.attack_interval_ticks', 'Ticks entre golpes', 20, 1, 200, 1],
+    ['Ataque', 'zombie.attack_damage', 'Dano do golpe', 3, 0, 20, 0.5],
+    ['Ataque', 'siege.after_seconds', 'Sem caminho: cerco após (s)', 4, 1, 120, 1],
+    ['Quebrar', 'breaking.enabled', 'Zumbis quebram blocos', true],
+    ['Quebrar', 'breaking.path_cost_fragile', 'Custo de atravessar vidro', 4, 0, 100, 1],
+    ['Quebrar', 'breaking.path_cost_sturdy', 'Custo de atravessar porta', 12, 0, 100, 1],
+    ['Quebrar', 'breaking.hit_interval_ticks', 'Ticks entre golpes no bloco', 20, 1, 200, 1],
+    ['Quebrar', 'breaking.patience_seconds', 'Sem alvo: desiste após (s)', 30, 0, 600, 5],
+    ['Luz', 'light.radius', 'Luz vista de (blocos)', 48, 0, 128, 4],
+    ['Luz', 'light.attraction', 'Atração de uma luz', 8, 0, 100, 1],
+    ['Luz', 'light.attraction_per_block', 'Atração por luz a mais', 2, 0, 20, 0.5],
+    ['Luz', 'light.attraction_max', 'Atração máxima', 30, 0, 100, 1],
+    ['Luz', 'light.approach_distance', 'Para a esta distância da luz', 5, 0, 16, 0.5],
+    ['Luz', 'light.attract_radius', 'Vaga em volta da luz (raio)', 32, 4, 128, 1],
+    ['Luz', 'light.attract_memory_seconds', 'Lembra da luz por (s)', 120, 5, 600, 5],
+    ['Luz', 'light.smoke_radius', 'Fumaça vista de (dia)', 64, 0, 128, 4],
+    ['Perigos', 'hazards.calm_cost', 'Fogo quando calmo (−1 = nunca)', -1, -1, 64, 1],
+    ['Perigos', 'hazards.chase_cost', 'Fogo perseguindo (−1 = nunca)', 16, -1, 64, 1],
+    ['Animais', 'prey.enabled', 'Zumbis caçam animais', true],
+    ['Animais', 'prey.only_without_human_within', 'Só sem humano a (blocos)', 32, 0, 128, 1],
+    ['Animais', 'prey.flee_radius', 'Animais fogem de zumbi a', 10, 0, 32, 1],
+    ['Animais', 'prey.flee_speed', 'Velocidade da fuga ×', 1.3, 0.5, 3, 0.1],
+    ['Animais', 'prey.fence_reach', 'Golpe por cima da cerca', 2, 0, 4, 0.1],
+    ['Comer', 'corpses.eat_search_radius', 'Procura cadáver a', 16, 1, 64, 1],
+    ['Comer', 'corpses.eat_seconds_per_meat', 'Segundos por pedaço', 10, 1, 60, 1],
+    ['Comer', 'corpses.default_max_eaters', 'Zumbis por cadáver', 4, 1, 16, 1],
+    ['Comer', 'corpses.meat_multiplier', 'Carne = vida ×', 3, 0, 20, 0.5],
+    ['Comer', 'brain.eat_interrupt_attraction', 'Som que tira da comida', 60, 0, 101, 1],
+    ['Comer', 'brain.eat_interrupt_distance', 'Jogador que tira da comida a', 3, 0, 16, 0.5],
+    ['Comer', 'brain.eating_vision', 'Comendo: visão ×', 0.3, 0, 1, 0.05],
+    ['Comer', 'brain.eating_hearing', 'Comendo: audição ×', 0.5, 0, 1, 0.05],
+    ['Horda', 'hordes.emergent', 'Horda emergente', true],
+    ['Horda', 'hordes.emergent_min_attraction', 'Atração para formar horda', 60, 0, 100, 5],
+    ['Horda', 'brain.horde_join_radius', 'Entra na horda a até', 32, 0, 128, 1],
+    ['Horda', 'brain.horde_leader_range', 'Larga o líder a mais de', 40, 0, 128, 1],
+    ['Horda', 'states.order_commit_seconds', 'Compromisso na ordem (s)', 8, 0, 60, 1],
+    ['Horda', 'hordes.pack_size', 'Tamanho do bando (evento)', 8, 1, 32, 1],
+    ['Horda', 'hordes.refresh_seconds', 'Renova a ordem a cada (s)', 10, 1, 60, 1],
+    ['Horda', 'hordes.know_radius', 'Notícia vale até (blocos)', 32, 0, 128, 4],
+    ['Horda', 'hordes.sensed_alert', 'Alerta que conta como sentir', 50, 0, 200, 5],
+    ['Horda', 'hordes.rumor_seconds', 'Boato após (s; 0 = sempre sabe)', 60, 0, 300, 5],
+    ['Horda', 'hordes.rumor_error', 'Erro do boato (blocos)', 24, 0, 64, 1],
+    ['Variantes', 'variants.runner.speed', 'Corredor: velocidade', 0.30, 0.05, 1, 0.01],
+    ['Variantes', 'variants.runner.chase_speed_multiplier', 'Corredor: perseguindo ×', 1.15, 0.5, 3, 0.05],
+    ['Variantes', 'variants.screamer.speed', 'Gritador: velocidade', 0.24, 0.05, 1, 0.01],
+    ['Variantes', 'variants.screamer.scream_radius', 'Gritador: raio do grito', 48, 0, 256, 4],
+    ['Variantes', 'variants.screamer.scream_attraction', 'Gritador: atração do grito', 90, 0, 100, 5],
+    ['Variantes', 'variants.screamer.scream_cooldown_seconds', 'Gritador: intervalo (s)', 30, 1, 300, 5],
+    ['Variantes', 'brain.scream_ticks', 'Gritador: parado gritando (ticks)', 24, 0, 200, 2],
+    ['Variantes', 'variants.brute.speed', 'Brutamontes: velocidade', 0.21, 0.05, 1, 0.01],
+    ['Variantes', 'variants.brute.breaks_barricades', 'Brutamontes quebra blocos', false],
+  ];
+  const DEF = {}, P = {};
+  for (const [, k, , d] of PARAMS) { DEF[k] = d; P[k] = d; }
+  const STORE = 'sh-sim2-params';
+  try { const s = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k in s) if (k in P && typeof s[k] === typeof DEF[k]) P[k] = s[k]; } catch (_) {}
+  const cfg = k => P[k];
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (_) {} };
+
+  // ------------------------------------------------------------------ sons (tabela sound_categories do datapack)
+  const SOUNDS = {
+    passos_jogador: { n: 'Passos', min: 4, max: 12, a: 12 },
+    acoes_jogador: { n: 'Comer / beber', min: 4, max: 8, a: 10 },
+    portas_conteineres: { n: 'Porta / baú', min: 8, max: 16, a: 25 },
+    construcao: { n: 'Construção', min: 8, max: 16, a: 20 },
+    animais_de_fazenda: { n: 'Animal de fazenda', min: 8, max: 16, a: 15 },
+    impactos: { n: 'Impacto', min: 6, max: 12, a: 30 },
+    combate: { n: 'Combate', min: 12, max: 24, a: 40 },
+    vidro_quebrando: { n: 'Vidro quebrando', min: 12, max: 24, a: 45 },
+    musica: { n: 'Música', min: 24, max: 48, a: 50 },
+    sinos_alarmes: { n: 'Sino', min: 32, max: 64, a: 60 },
+    veiculos: { n: 'Veículo', min: 24, max: 64, a: 60 },
+    cornetas: { n: 'Corneta', min: 48, max: 64, a: 70 },
+    armas_de_fogo: { n: 'Tiro', min: 32, max: 128, a: 80 },
+    explosoes: { n: 'Explosão', min: 48, max: 96, a: 100 },
+  };
+  const ZSOUND = { rosnado: { n: 'Rosnado', r: 12, a: 35 }, gemido: { n: 'Gemido de cerco', r: 24, a: 45 } };
+  const HABIT = ['musica', 'sinos_alarmes'];
+  const catName = c => SOUNDS[c] ? SOUNDS[c].n : ZSOUND[c] ? ZSOUND[c].n : c === 'grito' ? 'Grito' : c === 'light' ? 'Luz' : c === 'smoke' ? 'Fumaça'
+    : c === 'cheiro' ? 'Cheiro humano' : c === 'ordem' ? 'Ordem da horda' : c === 'last_seen' ? 'Onde viu por último' : c || '—';
+
+  const ANIM = {
+    vaca: { n: 'Vaca', hp: 10, sp: 0.2, col: '#8A6440', l: 'V' },
+    ovelha: { n: 'Ovelha', hp: 8, sp: 0.23, col: '#E8E2D2', l: 'O' },
+    porco: { n: 'Porco', hp: 10, sp: 0.25, col: '#E39AA2', l: 'P' },
+    galinha: { n: 'Galinha', hp: 4, sp: 0.25, col: '#F1CF5B', l: 'G' },
+    // Humanos (tag zombie_targets): alvo como o jogador. Reputação do jogador 0 = amigável.
+    civil: { n: 'Civil', hp: 20, sp: 0.3, col: '#7FB2E5', l: 'C', human: 'civilian' },
+    sobrevivente: { n: 'Sobrevivente', hp: 20, sp: 0.3, col: '#5E8C5A', l: 'S', human: 'survivor' },
+  };
+  const HUMAN_LINES = { civilian: ['Graças a Deus, alguém vivo.', 'Você viu minha família?', 'Tem comida sobrando?'],
+    survivor: ['Cuidado lá fora, tem muitos deles.', 'A gente vai se virando.', 'Fica de olho na retaguarda.'] };
+  const VAR = { zombie: { n: 'Comum', l: '' }, runner: { n: 'Corredor', l: 'C' }, screamer: { n: 'Gritador', l: 'G' }, brute: { n: 'Brutamontes', l: 'B' } };
+  const ST = { WANDERING: 'Vagando', DORMANT: 'Dormente', INVESTIGATING: 'Investigando', TRACKING: 'Farejando', SEARCHING: 'Procurando',
+    CHASING: 'Perseguindo', ATTACKING: 'Atacando', BREAKING: 'Quebrando', EATING: 'Comendo', STUNNED: 'Atordoado', HORDE: 'Horda' };
+  const STCOL = { WANDERING: 'calm', DORMANT: 'calm', INVESTIGATING: 'alert', TRACKING: 'alert', SEARCHING: 'alert', CHASING: 'hostile',
+    ATTACKING: 'hostile', BREAKING: 'hostile', EATING: 'feed', STUNNED: 'stop', HORDE: 'feed' };
+  const CLS = { 2: 'pessoa / ordem', 3: 'som forte', 4: 'cheiro', 5: 'curiosidade', 9: '—' };
+
+  // ------------------------------------------------------------------ mundo
+  let grid, hits, zombies, animals, corpses, stimuli, rings, player, env, t, nextId, stimId, log, stats, know, selected, groups, pathBudget;
+  const idx = (x, y) => (y | 0) * W + (x | 0);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const cellAt = (x, y) => inside(x, y) ? grid[idx(x, y)] : STONE;
+  const walkable = (x, y) => { const c = cellAt(x, y); return c === EMPTY || BLK[c].walk; };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const lerp = (f, a, b) => a + (b - a) * f;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
+
+  function reset() {
+    grid = new Uint8Array(N); hits = new Map();
+    zombies = []; animals = []; corpses = []; stimuli = []; rings = []; log = []; know = null; selected = null; groups = new Map();
+    player = null; env = { night: true, rain: false, thunder: false };
+    t = 0; nextId = 1; stimId = 1; pathBudget = 0;
+    stats = { hits: 0, kills: 0, broken: 0, switches: 0, fireTicks: 0, eaten: 0 };
+  }
+  function addLog(m) { log.unshift(`${fmt(t / 20).padStart(6)}s  ${m}`); if (log.length > 60) log.pop(); }
+  const verbose = z => z === selected || zombies.length <= 12;
+
+  function makePlayer(x, y) {
+    player = { kind: 'p', key: 'P', x, y, tx: x, ty: y, route: [], moving: false, sprint: false, crouch: false, stepT: 0, hits: 0 };
+    return player;
+  }
+  function addZombie(x, y, variant = 'zombie', wanders = true) {
+    const z = { kind: 'z', id: nextId++, variant, x, y, look: rnd(-Math.PI, Math.PI), heading: rnd(-Math.PI, Math.PI),
+      state: 'WANDERING', st: 0, interest: 0, strong: 0, cls: 9, commitUntil: 0, ip: null, origin: null, cat: '', isSmell: false,
+      stimRef: -1, orderUntil: 0, boring: [], lights: [], unreach: [], alert: new Map(), heard: new Map(), target: null, lastSeen: null,
+      unseen: 0, path: [], goal: null, reach: true, repath: 0, pause: Math.floor(rnd(0, 60)), leader: null, offset: null,
+      lastStim: stimId - 1, attackCd: 0, horde: false, lightLook: null, lightLookT: 0, searchPt: null, escape: 0, escTo: null,
+      wanders, nextDecide: Math.floor(rnd(1, 5)), quiet: 0, glance: null, eating: null, eatT: 0, ignored: new Map(),
+      breakCell: -1, breakCd: 0, stun: 0, siegeT: 0, moanCd: 0, prog: null, screamAt: 0 };
+    z.key = 'Z' + z.id;
+    zombies.push(z);
+    return z;
+  }
+  function addAnimal(x, y, type = 'vaca') {
+    const A = ANIM[type];
+    const a = { kind: 'a', id: nextId++, type, x, y, hp: A.hp, look: rnd(-3, 3), path: [], pause: Math.floor(rnd(20, 120)),
+      moving: false, sprint: false, crouch: false, fleeing: false, amb: Math.floor(rnd(40, 200)), repath: 0,
+      hurtT: -1, talkUntil: 0, nextTalk: 0, nextLine: 0, talking: false, shotCd: 0, aim: null };
+    a.key = 'A' + a.id;
+    animals.push(a);
+    return a;
+  }
+  function addCorpse(x, y, name = 'Humano', hp = 20) {
+    const m = hp * cfg('corpses.meat_multiplier');
+    const c = { kind: 'c', id: nextId++, x, y, name, meat: m, max: m, eaters: new Set() };
+    c.key = 'C' + c.id;
+    corpses.push(c);
+    return c;
+  }
+  const entOf = k => !k ? null : k === 'P' ? player : k[0] === 'A' ? animals.find(a => a.key === k) || null
+    : k[0] === 'Z' ? zombies.find(z => z.key === k) || null : k[0] === 'C' ? corpses.find(c => c.key === k) || null : null;
+  const isHuman = a => !!(a && ANIM[a.type] && ANIM[a.type].human);
+  const validTarget = k => { if (k === 'P') return !!player; if (!k || k[0] !== 'A') return false; const e = entOf(k); return !!e && (isHuman(e) || cfg('prey.enabled')); };
+
+  function setState(z, s, why) {
+    if (z.state === s) return;
+    if (verbose(z)) addLog(`Z${z.id} ${ST[z.state]} → ${ST[s]}${why ? ' (' + why + ')' : ''}`);
+    z.state = s; z.st = 0;
+  }
+
+  // ------------------------------------------------------------------ geometria
+  function lineTest(a, b, step, test) { // percorre as células entre a e b (sem as das pontas)
+    const d = dist(a, b), n = Math.max(1, Math.ceil(d / step)), s = idx(a.x, a.y), e = idx(b.x, b.y); let last = -1;
+    for (let i = 1; i < n; i++) {
+      const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (!inside(x, y)) return true;
+      const c = idx(x, y); if (c === last || c === s || c === e) continue; last = c;
+      if (test(grid[c], c)) return true;
+    }
+    return false;
+  }
+  const seeLos = (a, b) => !lineTest(a, b, 0.25, v => v !== EMPTY && !BLK[v].see);       // ClipContext.Block.VISUAL
+  const attackLos = (a, b) => !lineTest(a, b, 0.25, v => v !== EMPTY && !BLK[v].walk && !BLK[v].reachOver);
+  const woolBetween = (a, b) => cfg('hearing.wool_blocks') && lineTest(a, b, 0.25, v => v !== EMPTY && !!BLK[v].wool);
+  function wallsBetween(a, b, max) { let w = 0; lineTest(a, b, 0.5, v => { if (v !== EMPTY && BLK[v].muffle && ++w >= max) return true; return false; }); return w; }
+  function clearWalk(a, b) {
+    if (dist(a, b) > cfg('brain.direct_walk_max')) return false;
+    const d = dist(a, b), n = Math.ceil(d / 0.3);
+    for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; const c = cellAt(x, y); if (c !== EMPTY) return false; }
+    return true;
+  }
+  function litAt(x, y) {
+    const cx = x | 0, cy = y | 0;
+    for (let yy = Math.max(0, cy - 7); yy <= Math.min(H - 1, cy + 7); yy++)
+      for (let xx = Math.max(0, cx - 7); xx <= Math.min(W - 1, cx + 7); xx++) {
+        const c = grid[yy * W + xx]; if ((c === FIRE || c === TORCH) && Math.abs(xx - cx) + Math.abs(yy - cy) <= 7) return true;
+      }
+    return false;
+  }
+  const targetDark = e => env.night && !(e === player && $('torch').checked) && !litAt(e.x, e.y);
+
+  // ------------------------------------------------------------------ caminho (A* com os custos do HordeNavigation)
+  const gS = new Float32Array(N), from = new Int32Array(N), seenG = new Uint32Array(N), shut = new Uint32Array(N); let gen = 0;
+  function nearFire(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && cellAt(x + dx, y + dy) === FIRE) return true; return false; }
+  function stepCost(x, y, o) {
+    if (!inside(x, y)) return Infinity;
+    const c = grid[y * W + x];
+    if (c !== EMPTY) {
+      const b = BLK[c];
+      if (!b.walk) return b.brk && o.canBreak ? 1 + (b.brk === 'fragile' ? cfg('breaking.path_cost_fragile') : cfg('breaking.path_cost_sturdy')) : Infinity;
+      if (b.hazard) { const k = o.hunting ? cfg('hazards.chase_cost') : cfg('hazards.calm_cost'); return k < 0 ? Infinity : 1 + k; }
+    }
+    if (nearFire(x, y)) return 1 + (o.hunting ? 8 : 16);
+    return 1;
+  }
+  function findPath(e, gx, gy, o) {
+    const sx = clamp(e.x | 0, 0, W - 1), sy = clamp(e.y | 0, 0, H - 1);
+    gx = clamp(gx | 0, 0, W - 1); gy = clamp(gy | 0, 0, H - 1);
+    gen++; const s = sy * W + sx, goal = gy * W + gx;
+    const heap = [];
+    const push = (c, f) => { heap.push([f, c]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    seenG[s] = gen; gS[s] = 0; from[s] = -1; push(s, 0);
+    let best = s, bestH = Math.hypot(sx - gx, sy - gy), n = 0, found = false;
+    while (heap.length && n++ < 6000) {
+      const [, c] = pop(); if (shut[c] === gen) continue; shut[c] = gen;
+      if (c === goal) { found = true; break; }
+      const cx = c % W, cy = (c / W) | 0, h = Math.hypot(cx - gx, cy - gy); if (h < bestH) { bestH = h; best = c; }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue; const x = cx + dx, y = cy + dy; if (!inside(x, y)) continue;
+        if (dx && dy && (!walkable(cx + dx, cy) || !walkable(cx, cy + dy))) continue;
+        const k = stepCost(x, y, o); if (k === Infinity) continue;
+        const nc = y * W + x, ng = gS[c] + k * (dx && dy ? 1.414 : 1);
+        if (seenG[nc] !== gen || ng < gS[nc]) { seenG[nc] = gen; gS[nc] = ng; from[nc] = c; push(nc, ng + Math.hypot(x - gx, y - gy)); }
+      }
+    }
+    const end = found ? goal : best; const out = [];
+    for (let c = end; c !== s && c >= 0; c = from[c]) out.push({ x: c % W + 0.5, y: ((c / W) | 0) + 0.5, c });
+    out.reverse(); out.reach = found;
+    return out;
+  }
+  function step(e, x, y, v) {
+    const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d < 1e-3) return false;
+    const m = Math.min(d, v), nx = e.x + dx / d * m, ny = e.y + dy / d * m;
+    e.look = Math.atan2(dy, dx);
+    if (walkable(nx, ny)) { e.x = nx; e.y = ny; return true; }
+    if (walkable(nx, e.y)) { e.x = nx; return true; }
+    if (walkable(e.x, ny)) { e.y = ny; return true; }
+    return false;
+  }
+  function follow(e, v) {
+    while (e.path.length) {
+      const n = e.path[0];
+      if (Math.hypot(n.x - e.x, n.y - e.y) < 0.35) { e.path.shift(); continue; }
+      if (!walkable(n.x, n.y)) return; // bloco quebrável no caminho: o checkBreaking cuida
+      step(e, n.x, n.y, v); return;
+    }
+  }
+  function moveTo(z, x, y, speed, o) {
+    const d = Math.hypot(z.x - x, z.y - y);
+    const changed = !z.goal || Math.hypot(z.goal.x - x, z.goal.y - y) > 1.5;
+    if ((changed || !z.path.length && d > 0.6) && z.repath <= 0 && pathBudget > 0) {
+      pathBudget--; z.path = findPath(z, x, y, o); z.reach = z.path.reach; z.goal = { x, y }; z.repath = 10;
+    }
+    if (!z.path.length && d <= 1.2) { step(z, x, y, speed); return; }
+    follow(z, speed);
+  }
+  const speedAttr = z => z.variant === 'zombie' ? cfg('zombie.speed') : cfg('variants.' + z.variant + '.speed');
+  const bpt = (z, mult) => speedAttr(z) * 0.5 * mult; // 0,23 x 0,5 = 0,115 bloco/tick (medido nos testes)
+  const chaseSpeed = z => bpt(z, cfg('brain.speed_chase') * (z.variant === 'runner' ? cfg('variants.runner.chase_speed_multiplier') : 1));
+  const canBreak = z => cfg('breaking.enabled') && (z.variant !== 'brute' || cfg('variants.brute.breaks_barricades'));
+
+  // ------------------------------------------------------------------ estímulos
+  function emitSound(x, y, cat, radius, att, src) {
+    const w = env.thunder ? cfg('hearing.thunder_multiplier') : env.rain ? cfg('hearing.rain_multiplier') : 1;
+    const r = radius * w; if (r < 0.5 || att <= 0) return;
+    stimuli.push({ id: stimId++, kind: 'sound', x, y, r, att, src, cat, exp: t + 40 });
+    rings.push({ x, y, r, t, cat });
+  }
+  function lightTick() { // LightBeacons: só perto de um jogador (scan_radius 64)
+    if (t % 40 !== 0 || !player) return;
+    const night = env.night, seeds = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = grid[y * W + x]; if (!(night ? (c === FIRE || c === TORCH) : c === FIRE)) continue;
+      const v = { x: x + 0.5, y: y + 0.5 }; if (dist(v, player) > 64) continue;
+      const s = seeds.find(s => dist(s, v) < 8); if (s) s.n++; else seeds.push({ x: v.x, y: v.y, n: 1 });
+    }
+    for (const s of seeds) {
+      const att = Math.min(cfg('light.attraction_max'), cfg('light.attraction') + cfg('light.attraction_per_block') * (s.n - 1));
+      stimuli.push({ id: stimId++, kind: 'light', x: s.x, y: s.y, r: night ? cfg('light.radius') : cfg('light.smoke_radius'), att, src: null,
+        cat: night ? 'light' : 'smoke', exp: t + 40 });
+    }
+  }
+  function corpseSmellTick() {
+    if (t % 40 !== 20) return;
+    for (const c of corpses) if (c.meat > 0)
+      stimuli.push({ id: stimId++, kind: 'smell', x: c.x, y: c.y, r: cfg('smell.corpse_fresh_radius'), att: cfg('smell.corpse_fresh_attraction'), src: c.key, cat: 'cadáver', exp: t + 40 });
+  }
+
+  // ------------------------------------------------------------------ cérebro
+  const isCalm = z => !['CHASING', 'ATTACKING', 'BREAKING'].includes(z.state);
+  function currentActive(z) {
+    if (!z.ip) return false; if (t < z.orderUntil) return true;
+    return (z.state === 'INVESTIGATING' || z.state === 'TRACKING' || z.state === 'HORDE') && z.interest >= cfg('brain.give_up_interest');
+  }
+  function accept(z, cls, att, pos) {
+    if (!currentActive(z) || cls < z.cls) return true;
+    if (cls === z.cls && pos && z.ip && dist(z.ip, pos) <= 4) return true; // mesmo lugar de novo: reforça
+    if (cls > z.cls) return false;
+    return t >= z.commitUntil && att >= z.strong * (1 + cfg('states.switch_margin'));
+  }
+  function take(z, cls, att, pos, origin, cat) {
+    const changed = z.cls !== cls || !z.ip || dist(z.ip, pos) > 4;
+    if (z.ip && dist(z.ip, pos) > 8) stats.switches++;
+    z.cls = cls; z.strong = Math.min(100, att); z.ip = { x: pos.x, y: pos.y }; z.origin = { x: origin.x, y: origin.y }; z.cat = cat;
+    if (changed) { z.commitUntil = t + cfg('states.commit_seconds') * 20; z.prog = null; }
+  }
+  function boringNear(z, p) { z.boring = z.boring.filter(b => b.until >= t); return z.boring.some(b => dist(b, p) < 8); }
+  function markBoring(z, p) {
+    const s = cfg('states.habituation_seconds'); if (s <= 0) return;
+    z.boring.push({ x: p.x, y: p.y, until: t + s * 20 }); if (z.boring.length > 8) z.boring.shift();
+    z.lights = z.lights.filter(m => dist(m, p) >= 16);
+    if (z === selected) addLog(`Z${z.id} cansou deste lugar por ${s} s`);
+  }
+  function rememberLight(z, p) {
+    if (boringNear(z, p)) return;
+    const until = t + cfg('light.attract_memory_seconds') * 20, m = z.lights.find(m => dist(m, p) < 16);
+    if (m) { m.until = until; m.hits++; return; }
+    z.lights.push({ x: p.x, y: p.y, until, hits: 1 });
+    while (z.lights.length > 3) { let o = 0; z.lights.forEach((m, i) => { if (m.until < z.lights[o].until) o = i; }); z.lights.splice(o, 1); }
+  }
+  function lightAnchor(z) {
+    z.lights = z.lights.filter(m => m.until >= t); let best = null;
+    for (const m of z.lights) if (!best || m.hits > best.hits || m.hits === best.hits && dist(m, z) < dist(best, z)) best = m;
+    return best;
+  }
+  function approachPoint(z, l) {
+    const d = cfg('light.approach_distance'); let dx = z.x - l.x, dy = z.y - l.y, len = Math.hypot(dx, dy);
+    if (len < 1e-3) { const a = rnd(0, 6.28); dx = Math.cos(a); dy = Math.sin(a); len = 1; }
+    if (len <= d) return { x: z.x, y: z.y };
+    return { x: l.x + dx / len * d, y: l.y + dy / len * d };
+  }
+  function seesLight(z, s, vf) {
+    if (vf <= 0 || z.target || z.state === 'EATING') return false;
+    const d = dist(z, s); if (d > s.r * vf || d < 4) return false;
+    return seeLos(z, s);
+  }
+  const isUnreachable = (z, p) => { z.unreach = z.unreach.filter(u => u.until >= t); return z.unreach.some(u => dist(u, p) < 3); };
+  const maxRange = () => Math.max(cfg('vision.range_light'), cfg('vision.range_dark'));
+  function visionGain(z, e, f) {
+    if (f <= 0) return 0;
+    const d = dist(z, e);
+    let range = targetDark(e) ? cfg('vision.range_dark') : cfg('vision.range_light');
+    if (env.rain || env.thunder) range *= env.thunder ? cfg('vision.thunder_multiplier') : cfg('vision.rain_multiplier');
+    if (e.crouch) range *= cfg('vision.crouch_range_multiplier');
+    range *= f;
+    if (d < cfg('brain.touch_distance')) return cfg('vision.gain_center');
+    if (d > range) return 0;
+    const ang = Math.abs(angDiff(Math.atan2(e.y - z.y, e.x - z.x), z.look)) * 180 / Math.PI;
+    if (ang > cfg('vision.cone_degrees') / 2 || !seeLos(z, e)) return 0;
+    let g = ang <= cfg('vision.center_degrees') ? cfg('vision.gain_center') : cfg('vision.gain_periphery');
+    g *= lerp(d / range, 1, cfg('vision.edge_factor'));
+    if (e.sprint) { g *= cfg('vision.sprinting_multiplier'); if (ang > cfg('vision.center_degrees')) g *= cfg('vision.sprint_periphery_multiplier'); }
+    else if (!e.moving) g *= cfg('vision.still_multiplier');
+    return g;
+  }
+  function soundFalloff(d, r) { const near = cfg('hearing.near_multiplier'), edge = cfg('hearing.edge_multiplier'); return near + (edge - near) * (r <= 0 ? 1 : Math.min(1, d / r)); }
+  function soundClass(z, s) {
+    if (s.src && s.src[0] !== 'Z' && validTarget(s.src)) { const e = entOf(s.src); if (e && dist(e, z) <= cfg('states.person_sound_distance')) return 2; }
+    return s.att >= cfg('states.loud_sound_min') ? 3 : 5;
+  }
+  function candidates(z) {
+    const out = [], r = maxRange(), hr = cfg('prey.only_without_human_within');
+    if (player && dist(player, z) <= r) out.push(player);
+    let humanNear = !!(player && dist(player, z) <= hr);
+    for (const a of animals) if (isHuman(a) && dist(a, z) <= r) { out.push(a); if (dist(a, z) <= hr) humanNear = true; }
+    if (cfg('prey.enabled') && !humanNear)
+      for (const a of animals) if (!isHuman(a) && dist(a, z) <= r) out.push(a);
+    return out;
+  }
+  function validLeader(z) {
+    const L = z.leader; if (!L || !zombies.includes(L) || dist(L, z) > cfg('brain.horde_leader_range')) return false;
+    return ['INVESTIGATING', 'TRACKING', 'CHASING', 'ATTACKING', 'SEARCHING', 'BREAKING'].includes(L.state);
+  }
+  function joinGroup(sid, z) {
+    for (const [k, g] of groups) if (t - g.t > 1200 || !zombies.includes(g.leader)) groups.delete(k);
+    let g = groups.get(sid); if (!g) { g = { leader: z, t }; groups.set(sid, g); }
+    return g.leader;
+  }
+  const freeSlot = (c, z) => c.meat > 0 && (c.eaters.has(z.id) || c.eaters.size < cfg('corpses.default_max_eaters'));
+  function ignoredCorpse(z, c) { const u = z.ignored.get(c.key); return u !== undefined && u > t; }
+  function startEating(z, c, why) {
+    if (!freeSlot(c, z) || ignoredCorpse(z, c)) return false;
+    c.eaters.add(z.id); z.eating = c; z.eatT = 0; z.path = []; z.goal = null; setState(z, 'EATING', why); return true;
+  }
+  function stopEating(z) { if (z.eating) { z.eating.eaters.delete(z.id); z.eating = null; } }
+  function findCorpse(z) {
+    let best = null, bd = cfg('corpses.eat_search_radius');
+    for (const c of corpses) { const d = dist(c, z); if (d <= bd && freeSlot(c, z) && !ignoredCorpse(z, c)) { bd = d; best = c; } }
+    return best ? startEating(z, best, 'cadáver perto') : false;
+  }
+  function forget(z) { z.ip = null; z.origin = null; z.cls = 9; z.lastSeen = null; z.alert.clear(); z.interest = 0; z.strong = 0; }
+  function growl(z) { emitSound(z.x, z.y, 'rosnado', ZSOUND.rosnado.r, ZSOUND.rosnado.a, z.key); }
+  function scream(z) {
+    if (z.variant !== 'screamer' || t < z.screamAt) return;
+    z.screamAt = t + cfg('variants.screamer.scream_cooldown_seconds') * 20;
+    emitSound(z.x, z.y, 'grito', cfg('variants.screamer.scream_radius'), cfg('variants.screamer.scream_attraction'), z.key);
+    addLog(`Z${z.id} (Gritador) gritou`);
+    const ticks = cfg('brain.scream_ticks'); if (ticks > 0) { z.stun = ticks; z.path = []; setState(z, 'STUNNED', 'gritando'); }
+  }
+
+  function decide(z, dt) {
+    const dormant = z.state === 'DORMANT', eatingNow = z.state === 'EATING';
+    const vf = dormant ? cfg('states.dormant_vision') : eatingNow ? cfg('brain.eating_vision') : 1;
+    const hf = dormant ? cfg('states.dormant_hearing') : eatingNow ? cfg('brain.eating_hearing') : 1;
+    const sf = dormant ? cfg('states.dormant_smell') : eatingNow ? 0 : 1;
+    const humanR = cfg('smell.human_radius') * sf * (env.rain || env.thunder ? cfg('smell.rain_human_multiplier') : 1);
+    const smellsHuman = sf > 0 && player && dist(z, player) <= humanR;
+
+    if (t < z.orderUntil) z.interest = Math.max(z.interest, 100);
+    else if (!smellsHuman) z.interest = Math.max(0, z.interest - cfg('states.interest_decay') * dt);
+    z.strong = Math.max(0, Math.min(100, z.strong) - cfg('states.attraction_decay') * dt);
+    if (z.interest <= 0) z.strong = 0;
+    const hd = cfg('vision.decay') * dt;
+    for (const [k, v] of z.heard) { if (v - hd <= 0) z.heard.delete(k); else z.heard.set(k, v - hd); }
+
+    let wake = false, sensed = false, loudest = 0;
+    for (const s of stimuli) {
+      if (s.id <= z.lastStim || s.src === z.key) continue;
+      if (s.kind === 'light') {
+        if (boringNear(z, s)) continue;
+        if (seesLight(z, s, vf)) {
+          z.interest = Math.min(100, z.interest + s.att);
+          if (accept(z, 5, s.att)) { take(z, 5, s.att, approachPoint(z, s), s, s.cat); z.isSmell = false; z.stimRef = s.id; }
+          if (z.state === 'WANDERING' || z.state === 'SEARCHING') { z.lightLook = { x: s.x, y: s.y }; z.lightLookT = 40; }
+          rememberLight(z, s); sensed = true;
+        }
+        continue;
+      }
+      const sound = s.kind === 'sound', f = sound ? hf : sf; if (f <= 0) continue;
+      const r = s.r * f, d = dist(z, s); if (d > r) continue;
+      if (sound && woolBetween(s, z)) continue;
+      if (z.eating && s.src === z.eating.key) continue;
+      if (s.src && s.src[0] === 'C') { const c = entOf(s.src); if (c && isCalm(z) && z.state !== 'EATING') startEating(z, c, 'cheiro de cadáver'); sensed = true; continue; }
+      if (isUnreachable(z, s)) continue;
+      const muffle = sound && cfg('hearing.walls') ? Math.pow(cfg('hearing.wall_factor'), wallsBetween(s, z, cfg('hearing.wall_max_blocks'))) : 1;
+      const cls = sound ? soundClass(z, s) : 4;
+      if ((cls === 5 || HABIT.includes(s.cat)) && boringNear(z, s)) continue;
+      const att = sound ? s.att * soundFalloff(d, r) * muffle : s.att;
+      z.interest = Math.min(100, z.interest + att);
+      if (accept(z, cls, att, s)) { take(z, cls, att, s, s, s.cat); z.isSmell = !sound; z.stimRef = s.id; }
+      if (sound) {
+        loudest = Math.max(loudest, att);
+        if (s.src && s.src[0] !== 'Z' && validTarget(s.src)) {
+          const cap = cfg('hearing.alert_cap'), h = z.heard.get(s.src) || 0;
+          if (h < cap) z.heard.set(s.src, Math.min(cap, h + att * cfg('hearing.alert_per_attraction')));
+        }
+      }
+      sensed = true;
+    }
+    z.lastStim = stimId - 1;
+    if (sensed) { z.quiet = 0; if (dormant && z.strong >= cfg('states.wake_attraction')) wake = true; }
+    if (eatingNow && z.state === 'EATING' && loudest >= cfg('brain.eat_interrupt_attraction')) {
+      if (z.eating) z.ignored.set(z.eating.key, t + 30 * 20);
+      stopEating(z); setState(z, 'INVESTIGATING', 'som forte');
+    }
+    if (smellsHuman) {
+      const base = cfg('smell.human_attraction');
+      z.interest = Math.min(100, z.interest + base * dt);
+      if (accept(z, 4, base) || z.cls === 4 && z.isSmell) { take(z, 4, base, player, player, 'cheiro'); z.isSmell = true; }
+    }
+
+    // visão + fusão com o som
+    const seenA = cfg('brain.seen_alert'), maxA = Math.max(seenA, cfg('brain.max_alert'));
+    let seen = null, best = 0, glimpse = null, ga = 0; const upd = new Set();
+    if (vf > 0) for (const e of candidates(z)) {
+      const g = visionGain(z, e, vf); upd.add(e.key);
+      let a = z.alert.get(e.key) || 0;
+      a = g > 0 ? Math.min(maxA, a + g * dt) : Math.max(0, a - cfg('vision.decay') * dt);
+      if (g > 0 && a < seenA && a + (z.heard.get(e.key) || 0) >= seenA) a = seenA;
+      z.alert.set(e.key, a);
+      if (a >= seenA && a > best) { best = a; seen = e; } else if (a < seenA && a > ga) { ga = a; glimpse = e; }
+      if (g > 0) z.quiet = 0;
+    }
+    for (const [k, v] of z.alert) if (!upd.has(k)) { const a = v - cfg('vision.decay') * dt * 0.5; if (a <= 0 || !entOf(k)) z.alert.delete(k); else z.alert.set(k, a); }
+    const gl = cfg('vision.glance_alert');
+    z.glance = gl > 0 && !seen && !z.target && ga >= gl && (z.state === 'WANDERING' || z.state === 'SEARCHING' || z.state === 'INVESTIGATING') && seeLos(z, glimpse) ? glimpse.key : null;
+    if (z.state === 'EATING' && player && !seen && dist(z, player) <= cfg('brain.eat_interrupt_distance')) { seen = player; stopEating(z); }
+    if (dormant && player && dist(z, player) <= cfg('states.wake_player_distance')) wake = true;
+    if (dormant) { if (!wake && !seen) return; setState(z, 'WANDERING', 'acordou'); z.quiet = 0; }
+
+    if (z.target && !validTarget(z.target)) z.target = null;
+    if (seen) {
+      stopEating(z);
+      const isNew = z.target !== seen.key, first = !z.target;
+      z.target = seen.key; z.lastSeen = { x: seen.x, y: seen.y }; z.unseen = 0;
+      if (first && verbose(z)) addLog(`Z${z.id} viu ${seen === player ? 'você' : ANIM[seen.type].n.toLowerCase()}`);
+      if (first) growl(z);
+      if (isNew) scream(z);
+    } else if (z.target) {
+      z.unseen += Math.round(dt * 20);
+      const e = entOf(z.target);
+      if ((z.alert.get(z.target) || 0) >= cfg('brain.keep_alert') && dist(z, e) <= maxRange() * vf && seeLos(z, e)) { z.lastSeen = { x: e.x, y: e.y }; z.unseen = 0; }
+      else if (z.siegeT >= cfg('siege.after_seconds') * 20 && dist(z, e) <= cfg('smell.human_radius') * sf) { z.lastSeen = { x: e.x, y: e.y }; z.unseen = 0; }
+      if (z.unseen >= cfg('states.lose_sight_seconds') * 20) {
+        z.target = null;
+        if (z.state === 'BREAKING') { take(z, 2, 100, z.lastSeen, z.lastSeen, 'last_seen'); z.isSmell = false; }
+        else { setState(z, 'SEARCHING', 'perdeu de vista'); z.searchPt = null; }
+      }
+    }
+    if (z.target) { if (!['CHASING', 'ATTACKING', 'BREAKING', 'STUNNED'].includes(z.state)) setState(z, 'CHASING', 'alvo'); return; }
+    if (z.state === 'STUNNED') return;
+    if (z.state === 'BREAKING') {
+      if ((!z.ip || z.interest < cfg('brain.give_up_interest')) && z.st >= cfg('breaking.patience_seconds') * 20) { z.breakCell = -1; setState(z, 'SEARCHING', 'paciência acabou'); z.searchPt = null; }
+      return;
+    }
+    if (z.state === 'EATING') { if (!z.eating || !freeSlot(z.eating, z)) { stopEating(z); setState(z, 'WANDERING', 'carne acabou'); } return; }
+    if (findCorpse(z)) return;
+    // habituação: chegou na luz ou no som de curiosidade e não tinha nada
+    if (z.origin && t >= z.orderUntil && (z.cls === 5 || HABIT.includes(z.cat)) && ['INVESTIGATING', 'TRACKING', 'SEARCHING', 'WANDERING'].includes(z.state)) {
+      const near = (z.cat === 'light' || z.cat === 'smoke') ? cfg('light.approach_distance') + 2 : 2.5;
+      if (dist(z, z.origin) <= near) {
+        markBoring(z, z.origin); z.origin = null; z.cls = 9; z.interest = 0; z.strong = 0;
+        if (z.state === 'INVESTIGATING' || z.state === 'TRACKING') { z.lastSeen = z.ip; z.ip = null; setState(z, 'SEARCHING', 'não tinha nada'); z.searchPt = null; return; }
+        z.ip = null;
+      }
+    }
+    if (z.interest >= cfg('states.investigate_threshold') && z.ip) {
+      if (z.state === 'HORDE' && validLeader(z)) return;
+      if (cfg('hordes.emergent') && z.stimRef >= 0 && z.strong >= cfg('hordes.emergent_min_attraction')) {
+        const L = joinGroup(z.stimRef, z);
+        if (L !== z && dist(L, z) < cfg('brain.horde_join_radius')) {
+          z.leader = L;
+          if (!z.offset) { const a = rnd(0, 6.28), r = rnd(1.5, 4); z.offset = { x: Math.cos(a) * r, y: Math.sin(a) * r }; }
+          setState(z, 'HORDE', 'segue Z' + L.id); return;
+        }
+      }
+      const next = z.isSmell ? 'TRACKING' : 'INVESTIGATING';
+      setState(z, next, catName(z.cat) + ', classe ' + z.cls); return;
+    }
+    if (z.state === 'HORDE' && !validLeader(z)) { z.lastSeen = z.ip; setState(z, 'SEARCHING', 'sem líder'); z.searchPt = null; return; }
+    if (z.state === 'INVESTIGATING' || z.state === 'TRACKING') {
+      if (z.interest < cfg('brain.give_up_interest') || (z.ip && dist(z, z.ip) <= 2)) { z.lastSeen = z.ip; setState(z, 'SEARCHING', 'chegou / desistiu'); z.searchPt = null; }
+      return;
+    }
+    if (z.state === 'CHASING' || z.state === 'ATTACKING') { setState(z, 'SEARCHING'); z.searchPt = null; return; }
+    if (z.state === 'SEARCHING' && z.st >= cfg('states.search_seconds') * 20) { forget(z); setState(z, 'WANDERING', 'esqueceu'); return; }
+    z.quiet += Math.round(dt * 20);
+    if (z.state === 'WANDERING' && z.quiet >= cfg('states.dormant_after_seconds') * 20 && !(player && dist(z, player) <= cfg('states.dormant_player_distance'))) {
+      setState(z, 'DORMANT', 'nada há muito tempo'); z.path = [];
+    }
+  }
+
+  // ------------------------------------------------------------------ ação (todo tick)
+  function escapeHazard(z) {
+    if (z.escape > 0) { z.escape--; if (z.escTo) { if (dist(z, z.escTo) < 0.3) z.escape = 0; else step(z, z.escTo.x, z.escTo.y, bpt(z, cfg('brain.speed_chase'))); } return true; }
+    if (!isCalm(z) || cellAt(z.x, z.y) !== FIRE || t % 5 !== 0) return false;
+    const a0 = rnd(0, 6.28);
+    for (let i = 0; i < 8; i++) { const a = a0 + i * Math.PI / 4, x = z.x + Math.cos(a) * 2.5, y = z.y + Math.sin(a) * 2.5;
+      if (cellAt(x, y) === EMPTY) { z.escTo = { x: (x | 0) + 0.5, y: (y | 0) + 0.5 }; z.escape = 50; z.path = []; return true; } }
+    return false;
+  }
+  function checkBreaking(z) {
+    if (!canBreak(z)) return;
+    for (let i = 0; i < Math.min(2, z.path.length); i++) {
+      const n = z.path[i], c = grid[n.c];
+      if (c !== EMPTY && BLK[c].brk && dist(z, n) <= 2.5) { z.breakCell = n.c; z.breakCd = 0; z.path = []; setState(z, 'BREAKING', BLK[c].n.toLowerCase() + ' no caminho'); return; }
+    }
+  }
+  function actBreak(z) {
+    const c = z.breakCell, v = c >= 0 ? grid[c] : EMPTY, b = v !== EMPTY ? BLK[v] : null, p = { x: c % W + 0.5, y: ((c / W) | 0) + 0.5 };
+    if (!b || !b.brk || dist(z, p) > 3.5) { z.breakCell = -1; setState(z, z.target ? 'CHASING' : 'SEARCHING'); z.repath = 0; return; }
+    z.look = Math.atan2(p.y - z.y, p.x - z.x);
+    if (--z.breakCd <= 0) {
+      z.breakCd = cfg('breaking.hit_interval_ticks');
+      const h = (hits.get(c) || 0) + 1; hits.set(c, h);
+      if (h >= b.hits) {
+        grid[c] = EMPTY; hits.delete(c); stats.broken++; terrainChanged(p);
+        addLog(`${b.n} quebrou (Z${z.id})`);
+        if (b.brk === 'fragile') emitSound(p.x, p.y, 'vidro_quebrando', SOUNDS.vidro_quebrando.max, SOUNDS.vidro_quebrando.a, null);
+        z.breakCell = -1; z.path = []; z.repath = 0; setState(z, z.target ? 'CHASING' : 'INVESTIGATING', 'quebrou');
+      }
+    }
+  }
+  function terrainChanged(p) { for (const z of zombies) z.unreach = z.unreach.filter(u => dist(u, p) > 8); }
+  function hurt(e, z) {
+    const dmg = cfg('zombie.attack_damage');
+    emitSound(e.x, e.y, 'combate', SOUNDS.combate.max, SOUNDS.combate.a, null);
+    if (e === player) { player.hits++; stats.hits++; return; }
+    e.hp -= dmg; e.hurtT = t;
+    if (e.hp <= 0) {
+      animals.splice(animals.indexOf(e), 1); stats.kills++;
+      addCorpse(e.x, e.y, ANIM[e.type].n, ANIM[e.type].hp);
+      addLog(`Z${z.id} matou ${ANIM[e.type].n.toLowerCase()}: virou cadáver`);
+      if (selected === e) selected = null;
+    }
+  }
+  function actChase(z) {
+    const e = entOf(z.target); if (!e) return;
+    z.look = Math.atan2(e.y - z.y, e.x - z.x);
+    const reach = e === player ? 1.6 : Math.max(1.6, cfg('prey.fence_reach'));
+    if (dist(z, e) <= reach && attackLos(z, e)) {
+      if (z.state !== 'ATTACKING') { z.state = 'ATTACKING'; z.st = 0; }
+      z.path = []; z.siegeT = 0;
+      if (z.attackCd <= 0) { z.attackCd = cfg('brain.attack_interval_ticks'); hurt(e, z); }
+      return;
+    }
+    if (z.state !== 'CHASING') { z.state = 'CHASING'; z.st = 0; }
+    const goal = z.unseen > 0 && z.lastSeen ? z.lastSeen : e;
+    if (z.unseen === 0 && clearWalk(z, goal)) { step(z, goal.x, goal.y, chaseSpeed(z)); z.path = []; z.goal = null; z.siegeT = 0; return; }
+    moveTo(z, goal.x, goal.y, chaseSpeed(z), { hunting: true, canBreak: canBreak(z) });
+    checkBreaking(z);
+    if (z.state === 'CHASING') {
+      const stuck = !z.reach || (!z.path.length && dist(z, goal) > 2);
+      z.siegeT = stuck ? z.siegeT + 1 : 0;
+      if (z.siegeT >= cfg('siege.after_seconds') * 20 && --z.moanCd <= 0) {
+        z.moanCd = 200; emitSound(z.x, z.y, 'gemido', ZSOUND.gemido.r, ZSOUND.gemido.a, z.key);
+        if (verbose(z)) addLog(`Z${z.id} em cerco: geme alto`);
+      }
+    }
+  }
+  function actInvestigate(z) {
+    if (!z.ip) return;
+    const d = dist(z, z.ip);
+    if (!z.prog || d < z.prog.d - 0.5) z.prog = { d, t };
+    else if (t - z.prog.t > 100 && d > 2.5) { // IA-07: sem chegar 0,5 mais perto em 5 s
+      z.unreach.push({ x: z.ip.x, y: z.ip.y, until: t + 1200 });
+      if (verbose(z)) addLog(`Z${z.id} não chega lá: marca o lugar por 60 s`);
+      z.ip = null; z.cls = 9; z.interest = 0; z.strong = 0; z.prog = null; z.path = []; setState(z, 'WANDERING', 'inalcançável'); return;
+    }
+    moveTo(z, z.ip.x, z.ip.y, bpt(z, cfg('brain.speed_investigate')), { hunting: false, canBreak: canBreak(z) });
+    checkBreaking(z);
+  }
+  function actSearch(z) {
+    const base = z.lastSeen || z.ip;
+    if (!z.searchPt && base) z.searchPt = { x: base.x, y: base.y };
+    if (z.searchPt && dist(z, z.searchPt) < 1 && Math.random() < 1 / 40 && base) {
+      const a = rnd(0, 6.28), r = rnd(2, 8); z.searchPt = { x: clamp(base.x + Math.cos(a) * r, 1, W - 1), y: clamp(base.y + Math.sin(a) * r, 1, H - 1) };
+    }
+    if (z.searchPt) moveTo(z, z.searchPt.x, z.searchPt.y, bpt(z, cfg('brain.speed_investigate')), { hunting: false, canBreak: false });
+  }
+  function actEat(z) {
+    const c = z.eating; if (!c || !corpses.includes(c)) { stopEating(z); return; }
+    const slots = cfg('corpses.default_max_eaters'), i = [...c.eaters].indexOf(z.id), a = i * 2 * Math.PI / slots;
+    const spot = { x: c.x + Math.cos(a) * 0.9, y: c.y + Math.sin(a) * 0.9 };
+    if (dist(z, spot) > 0.45) { moveTo(z, spot.x, spot.y, bpt(z, cfg('brain.speed_investigate')), { hunting: false, canBreak: false }); return; }
+    z.look = Math.atan2(c.y - z.y, c.x - z.x);
+    if (++z.eatT >= cfg('corpses.eat_seconds_per_meat') * 20) {
+      z.eatT = 0; c.meat = Math.max(0, c.meat - 1);
+      if (c.meat <= 0) { corpses.splice(corpses.indexOf(c), 1); stats.eaten++; addLog(`Comeram tudo do cadáver (${c.name.toLowerCase()})`); if (selected === c) selected = null; }
+    }
+  }
+  function actWander(z) {
+    if (!z.wanders) return;
+    if (z.pause > 0) { z.pause--; return; }
+    if (z.path.length) { follow(z, bpt(z, cfg('brain.speed_wander'))); if (!z.path.length) z.pause = Math.round(rnd(0.5, 1.5) * cfg('states.wander_pause_seconds') * 20); return; }
+    z.heading += rnd(-0.8, 0.8);
+    const d0 = cfg('states.wander_distance');
+    let anchor = lightAnchor(z);
+    if (anchor && dist(z, anchor) <= cfg('light.approach_distance') + 2) { markBoring(z, anchor); anchor = null; }
+    if (anchor) {
+      const nx = z.x + Math.cos(z.heading) * d0 - anchor.x, ny = z.y + Math.sin(z.heading) * d0 - anchor.y;
+      if (Math.hypot(nx, ny) > cfg('light.attract_radius')) z.heading = Math.atan2(anchor.y - z.y, anchor.x - z.x) + rnd(-0.6, 0.6);
+    }
+    let gx = z.x + Math.cos(z.heading) * d0, gy = z.y + Math.sin(z.heading) * d0;
+    if (!inside(gx, gy)) { z.heading += Math.PI; gx = clamp(gx, 1, W - 2); gy = clamp(gy, 1, H - 2); }
+    if (cellAt(gx, gy) === FIRE || nearFire(gx | 0, gy | 0) || pathBudget <= 0) return;
+    pathBudget--; z.path = findPath(z, gx, gy, { hunting: false, canBreak: false }); z.goal = { x: gx, y: gy };
+    if (!z.path.length) z.pause = 10;
+  }
+  function act(z) {
+    if (escapeHazard(z)) return;
+    if (z.glance && (z.state === 'WANDERING' || z.state === 'SEARCHING' || z.state === 'INVESTIGATING')) { const e = entOf(z.glance); if (e) { z.look = Math.atan2(e.y - z.y, e.x - z.x); return; } }
+    if (z.lightLookT > 0) { z.lightLookT--; if (z.lightLook && (z.state === 'WANDERING' || z.state === 'SEARCHING') && !z.path.length) z.look = Math.atan2(z.lightLook.y - z.y, z.lightLook.x - z.x); }
+    switch (z.state) {
+      case 'CHASING': case 'ATTACKING': actChase(z); break;
+      case 'INVESTIGATING': case 'TRACKING': actInvestigate(z); break;
+      case 'SEARCHING': actSearch(z); break;
+      case 'BREAKING': actBreak(z); break;
+      case 'EATING': actEat(z); break;
+      case 'HORDE': { const L = z.leader; if (L) moveTo(z, L.x + z.offset.x, L.y + z.offset.y, bpt(z, cfg('brain.speed_investigate')), { hunting: false, canBreak: false }); break; }
+      case 'WANDERING': actWander(z); break;
+    }
+  }
+
+  // ------------------------------------------------------------------ animais (PreyFlee + vanilla)
+  // Humanos: civil foge de zumbi a 12; sobrevivente atira; amigável para 5 s para conversar.
+  function humanTick(a) {
+    const A = ANIM[a.type];
+    let zn = null, zd = Infinity;
+    for (const z of zombies) { const d = dist(z, a); if (d < zd) { zd = d; zn = z; } }
+    const pd = player ? dist(player, a) : Infinity;
+    // Parada para conversar: jogador a até 6, sem zumbi a 12, sem dano nos últimos 2 s, de 30 em 30 s.
+    const calm = zd > 12 && !(a.hurtT >= 0 && t - a.hurtT < 40) && !(A.human === 'survivor' && zn && zd <= 16);
+    if (a.talkUntil > t && (!calm || pd > 32)) a.talkUntil = 0;
+    if (!(a.talkUntil > t) && calm && pd <= 6 && t >= (a.nextTalk || 0)) {
+      a.talkUntil = t + 100; a.nextTalk = t + 100 + 600; a.path = [];
+      addLog(`${A.n} ${a.id} parou para conversar com você (5 s)`);
+    }
+    // Falas: a até 12, 1 em 8 por segundo, 45 s entre falas.
+    if (t % 20 === 0 && pd <= 12 && t >= (a.nextLine || 0) && Math.random() < 1 / 8) {
+      a.nextLine = t + 900; const L = HUMAN_LINES[A.human];
+      addLog(`<${A.n} ${a.id}> ${L[Math.floor(Math.random() * L.length)]}`);
+    }
+    if (a.talkUntil > t) { a.moving = false; a.fleeing = false; a.talking = true; if (player) a.look = Math.atan2(player.y - a.y, player.x - a.x); return; }
+    a.talking = false;
+    if (A.human === 'survivor') {
+      a.fleeing = false;
+      if (zn && zd <= 16 && seeLos(a, zn)) { // atira: 1 tiro por segundo, 5 de dano (zumbi tem 20)
+        a.path = []; a.moving = false; a.aim = zn.key;
+        if (--a.shotCd <= 0) {
+          a.shotCd = 20; emitSound(a.x, a.y, 'armas_de_fogo', SOUNDS.armas_de_fogo.max, SOUNDS.armas_de_fogo.a, a.key);
+          zn.hp = (zn.hp === undefined ? 20 : zn.hp) - 5;
+          if (zn.hp <= 0) { addLog(`${A.n} ${a.id} matou Z${zn.id}`); removeEntity(zn); stats.kills++; }
+        }
+        return;
+      }
+      a.aim = null;
+    }
+    animalTick(a, A.human === 'civilian' ? 12 : 0);
+  }
+  function animalTick(a, fleeOverride) {
+    const A = ANIM[a.type], base = A.sp * 0.5, fr = fleeOverride !== undefined ? fleeOverride : cfg('prey.flee_radius');
+    let near = null, nd = fr;
+    if (fr > 0) for (const z of zombies) { const d = dist(z, a); if (d < nd) { nd = d; near = z; } }
+    const ox = a.x, oy = a.y;
+    if (near && (--a.repath <= 0 || !a.fleeing)) {
+      // AvoidEntityGoal: um ponto a ~7 blocos do lado oposto, que precisa ter caminho. Sem ponto (curral pequeno),
+      // o goal não roda e o animal segue vagando normal, como no vanilla.
+      a.repath = 10; const away = Math.atan2(a.y - near.y, a.x - near.x); let pth = null;
+      for (const da of [0, 0.5, -0.5, 1, -1]) {
+        const gx = a.x + Math.cos(away + da) * 7, gy = a.y + Math.sin(away + da) * 7;
+        if (!inside(gx, gy) || !walkable(gx, gy) || Math.hypot(gx - near.x, gy - near.y) <= nd) continue;
+        const q = findPath(a, gx, gy, { hunting: false, canBreak: false }); if (q.reach) { pth = q; break; }
+      }
+      if (pth) { a.path = pth; a.fleeing = true; } else if (a.fleeing) { a.fleeing = false; a.path = []; }
+    }
+    if (!near && a.fleeing) { a.fleeing = false; a.path = []; }
+    if (a.fleeing) follow(a, base * (nd < 7 ? cfg('prey.flee_speed') : 1)); // perto corre, longe anda
+    else {
+      if (a.pause > 0) a.pause--;
+      else if (a.path.length) { follow(a, base * 0.5); if (!a.path.length) a.pause = Math.floor(rnd(60, 240)); }
+      else { const ang = rnd(0, 6.28), r = rnd(2, 6); a.path = findPath(a, a.x + Math.cos(ang) * r, a.y + Math.sin(ang) * r, { hunting: false, canBreak: false }); if (!a.path.length) a.pause = 40; }
+    }
+    a.moving = Math.hypot(a.x - ox, a.y - oy) > 0.005;
+    if (!A.human && --a.amb <= 0) { // som ambiente (volume 0,4): raio 8 + 8 x 0,4
+      a.amb = 80 + Math.floor(rnd(0, 160)); const c = SOUNDS.animais_de_fazenda;
+      emitSound(a.x, a.y, 'animais_de_fazenda', lerp(0.4, c.min, c.max), c.a, a.key);
+    }
+  }
+
+  // ------------------------------------------------------------------ horda de evento (HordeEvents)
+  function order(z, pos, hold) {
+    if (z.state === 'CHASING' || z.state === 'ATTACKING') return;
+    z.ip = { x: pos.x, y: pos.y }; z.origin = { x: pos.x, y: pos.y }; z.cat = 'ordem'; z.cls = 2;
+    z.commitUntil = t + cfg('states.order_commit_seconds') * 20; z.interest = 100; z.strong = 100; z.orderUntil = t + hold;
+    if (z.state !== 'HORDE') setState(z, 'INVESTIGATING', 'ordem da horda');
+  }
+  function updateOrder(z, pos, hold) {
+    if (z.state !== 'HORDE') { order(z, pos, hold); return; }
+    z.ip = { x: pos.x, y: pos.y }; z.origin = { x: pos.x, y: pos.y }; z.cls = 2; z.interest = 100; z.strong = 100; z.orderUntil = t + hold;
+  }
+  const holdTicks = () => cfg('hordes.refresh_seconds') * 20 + 60;
+  function spawnHorde() {
+    if (!player) { addLog('Horda de evento: precisa de um jogador no mapa'); return; }
+    const corners = [[4, 4], [W - 5, 4], [4, H - 5], [W - 5, H - 5]];
+    corners.sort((a, b) => Math.hypot(b[0] - player.x, b[1] - player.y) - Math.hypot(a[0] - player.x, a[1] - player.y));
+    const [cx, cy] = corners[0];
+    know = { x: player.x, y: player.y, sensed: t, rumorAt: t };
+    let leader = null, n = 0;
+    for (let i = 0; i < cfg('hordes.pack_size') * 3 && n < cfg('hordes.pack_size'); i++) {
+      const x = clamp(cx + rnd(-5, 5), 0.5, W - 0.5), y = clamp(cy + rnd(-5, 5), 0.5, H - 0.5);
+      if (!walkable(x, y)) continue; n++;
+      const z = addZombie(x, y); z.horde = true;
+      order(z, know, holdTicks());
+      if (!leader) leader = z; else { z.leader = leader; const a = rnd(0, 6.28), r = rnd(1.5, 4); z.offset = { x: Math.cos(a) * r, y: Math.sin(a) * r }; setState(z, 'HORDE', 'segue o líder'); }
+    }
+    addLog(`Horda de evento: bando de ${n} no canto mais longe`);
+  }
+  function hordeRefresh() {
+    const hz = zombies.filter(z => z.horde); if (!hz.length || !player || t % (cfg('hordes.refresh_seconds') * 20) !== 0) return;
+    if (!know) know = { x: player.x, y: player.y, sensed: t, rumorAt: t };
+    const hold = holdTicks(), rumor = cfg('hordes.rumor_seconds') * 20;
+    if (rumor <= 0) { know.x = player.x; know.y = player.y; hz.forEach(z => updateOrder(z, player, hold)); return; }
+    const sensers = hz.filter(z => z.target === 'P' || (z.alert.get('P') || 0) >= cfg('hordes.sensed_alert'));
+    if (sensers.length) {
+      know.x = player.x; know.y = player.y; know.sensed = t;
+      for (const z of hz) { const told = sensers.some(s => dist(s, z) <= cfg('hordes.know_radius')); updateOrder(z, told ? player : (z.ip || know), hold); }
+      return;
+    }
+    if (t - know.sensed >= rumor && t - know.rumorAt >= rumor) {
+      know.rumorAt = t; const a = rnd(0, 6.28), d = rnd(0, cfg('hordes.rumor_error'));
+      know.x = clamp(player.x + Math.cos(a) * d, 1, W - 1); know.y = clamp(player.y + Math.sin(a) * d, 1, H - 1); addLog('Horda: boato de onde você está');
+      hz.forEach(z => updateOrder(z, know, hold)); return;
+    }
+    hz.forEach(z => updateOrder(z, z.ip || know, hold));
+  }
+
+  // ------------------------------------------------------------------ jogador
+  const keys = new Set();
+  function playerTick() {
+    const p = player, gaitSel = $('gait').value;
+    let kx = 0, ky = 0;
+    if (keys.has('w') || keys.has('arrowup')) ky--; if (keys.has('s') || keys.has('arrowdown')) ky++;
+    if (keys.has('a') || keys.has('arrowleft')) kx--; if (keys.has('d') || keys.has('arrowright')) kx++;
+    const gait = keys.has('shift') ? 'sprint' : gaitSel;
+    const sp = { walk: 0.215, sprint: 0.28, crouch: 0.065 }[gait];
+    const ox = p.x, oy = p.y;
+    if (kx || ky) { const l = Math.hypot(kx, ky); step(p, p.x + kx / l, p.y + ky / l, sp); p.tx = p.x; p.ty = p.y; p.route = []; }
+    else {
+      if (p.route.length && Math.hypot(p.tx - p.x, p.ty - p.y) < 0.2) { const n = p.route.shift(); p.tx = n.x; p.ty = n.y; }
+      if (Math.hypot(p.tx - p.x, p.ty - p.y) > 0.1) { if (!step(p, p.tx, p.ty, sp)) { p.tx = p.x; p.ty = p.y; p.route = []; } }
+    }
+    p.moving = Math.hypot(p.x - ox, p.y - oy) > 0.01;
+    p.sprint = p.moving && gait === 'sprint'; p.crouch = gait === 'crouch';
+    if (p.moving && ++p.stepT >= 7) {
+      p.stepT = 0; const c = SOUNDS.passos_jogador; let r = lerp(0.15, c.min, c.max);
+      if (p.sprint) r *= cfg('hearing.sprint_multiplier'); if (p.crouch) r *= cfg('hearing.crouch_multiplier');
+      emitSound(p.x, p.y, 'passos_jogador', r, c.a, 'P');
+    }
+  }
+  function shoot() { if (!player) return; emitSound(player.x, player.y, 'armas_de_fogo', SOUNDS.armas_de_fogo.max, SOUNDS.armas_de_fogo.a, 'P'); addLog('Você atirou (raio 128, atração 80)'); }
+
+  // ------------------------------------------------------------------ tick
+  function tick() {
+    t++; pathBudget = cfg('states.path_budget_per_tick') + animals.length;
+    if (player) playerTick();
+    lightTick(); corpseSmellTick(); hordeRefresh();
+    for (const a of animals.slice()) if (animals.includes(a)) { if (isHuman(a)) humanTick(a); else animalTick(a); }
+    for (const z of zombies) {
+      z.st++; if (z.repath > 0) z.repath--; if (z.attackCd > 0) z.attackCd--;
+      if (z.state === 'STUNNED') { if (--z.stun <= 0) setState(z, z.target ? 'CHASING' : 'SEARCHING', 'voltou a si'); continue; }
+      if (--z.nextDecide <= 0) { const iv = z.state === 'DORMANT' ? 20 : cfg('brain.decide_ticks_active'); z.nextDecide = iv; decide(z, iv / 20); }
+      if (z.state === 'STUNNED' || z.state === 'DORMANT') continue;
+      act(z);
+      if (cellAt(z.x, z.y) === FIRE) stats.fireTicks++;
+    }
+    // empurrão entre zumbis (pode levar alguém para o fogo: é o que o step_away corrige)
+    for (let i = 0; i < zombies.length; i++) for (let j = i + 1; j < zombies.length; j++) {
+      const a = zombies[i], b = zombies[j], d = dist(a, b);
+      if (d > 0 && d < 0.6) { const p = (0.6 - d) / 2 / d, px = (a.x - b.x) * p, py = (a.y - b.y) * p;
+        if (walkable(a.x + px, a.y + py)) { a.x += px; a.y += py; } if (walkable(b.x - px, b.y - py)) { b.x -= px; b.y -= py; } }
+    }
+    stimuli = stimuli.filter(s => s.exp > t);
+    rings = rings.filter(r => t - r.t < 16);
+    for (const s of sceneTimer) if (s.at === t) s.fn();
+  }
+
+  // ------------------------------------------------------------------ cenários
+  function rect(x0, y0, x1, y1, v) { for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) grid[idx(x, y)] = v; for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) grid[idx(x, y)] = v; }
+  let sceneTimer = [];
+  const SCENES = {
+    casa: { n: 'Casa com janelas de vidro', d: 'Você parado dentro de uma casa de pedra com janelas de vidro e uma porta de madeira. O vidro deixa ver: quem passa olha você pela janela e quebra o vidro em 3 golpes. A porta tapa a vista e aguenta 20 golpes (vários zumbis somam).', f() {
+      env.night = false; makePlayer(48, 32);
+      rect(40, 26, 56, 38, STONE);
+      for (const x of [44, 45, 51, 52]) { grid[idx(x, 26)] = GLASS; grid[idx(x, 38)] = GLASS; }
+      grid[idx(40, 31)] = GLASS; grid[idx(40, 32)] = GLASS; grid[idx(56, 32)] = DOOR;
+      [[18, 14], [14, 44], [78, 12], [82, 50], [24, 30]].forEach(([x, y]) => addZombie(x, y));
+    } },
+    fazenda: { n: 'Fazenda sem ninguém', d: 'Um curral pequeno com cerca e animais, sem jogador perto. Sem humano a 32 blocos, os zumbis caçam os animais: ouvem o mugido, golpeiam por cima da cerca e o animal morto vira cadáver, que chama outros para comer. Coloque o Jogador perto e veja eles trocarem de presa.', f() {
+      env.night = false;
+      rect(44, 28, 52, 35, FENCE);
+      [[46, 30, 'vaca'], [49, 31, 'vaca'], [50, 33, 'ovelha'], [46, 33, 'porco'], [48, 30, 'galinha'], [50, 30, 'galinha']].forEach(([x, y, k]) => addAnimal(x, y, k));
+      [[26, 20], [30, 46], [70, 22], [66, 46], [47, 10]].forEach(([x, y]) => addZombie(x, y));
+    } },
+    fogueira: { n: 'Fogueira à noite', d: 'Base iluminada (fogueira + 4 tochas). Você agachado no canto. Os zumbis vagando vêm ver a luz, param a uns 5 blocos, não pisam no fogo e depois cansam do lugar.', f() {
+      env.night = true; makePlayer(90, 58); $('gait').value = 'crouch';
+      grid[idx(48, 30)] = FIRE; [[46, 28], [51, 28], [46, 33], [51, 33]].forEach(([x, y]) => grid[idx(x, y)] = TORCH);
+      for (let i = 0; i < 8; i++) addZombie(rnd(4, 18), rnd(6, 56));
+    } },
+    paredes: { n: 'Pedra, vidro e lã', d: 'Três salas iguais com um zumbi do lado de fora. Use a ferramenta Som (ex.: Combate) dentro de cada uma. Pedra: o som chega com metade da força por bloco. Vidro: o som passa inteiro e o zumbi ainda vê. Lã: o som não passa.', f() {
+      env.night = false;
+      rect(10, 24, 24, 38, STONE); rect(41, 24, 55, 38, GLASS); rect(72, 24, 86, 38, WOOL);
+      [[17, 46], [48, 46], [79, 46]].forEach(([x, y]) => { const z = addZombie(x, y, 'zombie', false); z.look = -Math.PI / 2; });
+    } },
+    atras: { n: 'Correr atrás', d: 'Um zumbi investigando um tiro distante. Você passa correndo a uns 4 blocos atrás dele: ele larga o tiro (classe 3) pelos seus passos (classe 2, pessoa).', f() {
+      env.night = false; const z = addZombie(36, 32, 'zombie', false); z.look = 0;
+      emitSound(90, 32, 'armas_de_fogo', 128, 80, null);
+      makePlayer(26, 12); $('gait').value = 'walk';
+      sceneTimer = [{ at: 110, fn: () => { if (!player) return; player.x = z.x - 4; player.y = z.y - 8; player.tx = player.x; player.ty = player.y + 15; $('gait').value = 'sprint'; } },
+        { at: 180, fn: () => { $('gait').value = 'walk'; } }];
+    } },
+    horda: { n: 'Horda e luz', d: 'Você parado à direita; uma base acesa no meio do caminho. O bando com líder vem do canto e não troca a ordem pela luz.', f() {
+      env.night = true; makePlayer(86, 32);
+      grid[idx(48, 18)] = FIRE; [[46, 16], [50, 16], [46, 20], [50, 20]].forEach(([x, y]) => grid[idx(x, y)] = TORCH);
+      spawnHorde();
+    } },
+    gritador: { n: 'Gritador', d: 'Um Gritador e zumbis comuns espalhados. Quando o Gritador vê você, para e grita (raio 48, atração 90) e os outros vêm.', f() {
+      env.night = false; makePlayer(70, 32);
+      const g = addZombie(52, 32, 'screamer', false); g.look = 0;
+      [[14, 10], [12, 54], [30, 32], [86, 8]].forEach(([x, y]) => addZombie(x, y));
+    } },
+    humanos: { n: 'Humanos', d: 'Um civil e um sobrevivente perto de você, com zumbis chegando. Com você a até 6 blocos eles param 5 s para conversar; com zumbi a 12 a parada acaba: o civil foge e o sobrevivente atira (o tiro chama mais zumbis). Zumbis caçam os dois como caçam você.', f() {
+      env.night = false;
+      makePlayer(46, 32);
+      addAnimal(49, 31, 'civil'); addAnimal(49, 34, 'sobrevivente');
+      [[16, 30], [80, 22], [76, 50]].forEach(([x, y]) => addZombie(x, y));
+    } },
+    vazio: { n: 'Vazio', d: 'Mapa vazio. Monte o seu cenário com as ferramentas de cima: jogador, zumbis, animais, luzes e paredes.', f() { env.night = false; } },
+  };
+  let scene = 'casa';
+  function loadScene(k) {
+    scene = k; reset(); sceneTimer = []; keys.clear(); $('gait').value = 'walk'; SCENES[k].f();
+    $('scene').value = k; $('scene-d').textContent = SCENES[k].d;
+    $('night').checked = env.night; $('rain').checked = env.rain; $('thunder').checked = env.thunder;
+    selected = zombies[0] || player || null; addLog(`Cenário: ${SCENES[k].n}`); renderInfo();
+  }
+
+  // ------------------------------------------------------------------ desenho
+  let C = {};
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement), g = k => cs.getPropertyValue(k).trim();
+    C = { surface: g('--surface'), ink: g('--ink'), muted: g('--muted'), line: g('--line'), blood: g('--blood'), calm: g('--calm'), alert: g('--alert'),
+      hostile: g('--hostile'), feed: g('--feed'), stop: g('--stop'), day: g('--ground-day'), nightG: g('--ground-night'), gridD: g('--grid-day'), gridN: g('--grid-night') };
+  }
+  readColors();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+  new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  let cell = 10, dpr = 1;
+  function resize() {
+    const w = Math.max(200, board.clientWidth - 24), h = Math.max(150, board.clientHeight - 24);
+    dpr = window.devicePixelRatio || 1;
+    cell = Math.max(3, Math.min(w / W, h / H));
+    cv.style.width = (cell * W) + 'px'; cv.style.height = (cell * H) + 'px';
+    cv.width = Math.round(cell * W * dpr); cv.height = Math.round(cell * H * dpr);
+  }
+  new ResizeObserver(resize).observe(board);
+  function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  function drawCone(z, alpha) {
+    const c = cell, range = (player && targetDark(player) ? cfg('vision.range_dark') : cfg('vision.range_light')) * c, half = cfg('vision.cone_degrees') / 2 * Math.PI / 180, cen = cfg('vision.center_degrees') * Math.PI / 180;
+    const f = z.state === 'DORMANT' ? cfg('states.dormant_vision') : z.state === 'EATING' ? cfg('brain.eating_vision') : z.state === 'STUNNED' ? 0 : 1;
+    if (f <= 0) return;
+    ctx.fillStyle = C.alert; ctx.globalAlpha = 0.10 * alpha; ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); ctx.arc(z.x * c, z.y * c, range * f, z.look - half, z.look + half); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = C.hostile; ctx.globalAlpha = 0.12 * alpha; ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); ctx.arc(z.x * c, z.y * c, range * f, z.look - cen, z.look + cen); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function draw() {
+    const c = cell, night = env.night;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = night ? C.nightG : C.day; ctx.fillRect(0, 0, W * c, H * c);
+    ctx.strokeStyle = night ? C.gridN : C.gridD; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 0; x <= W; x += 8) { ctx.moveTo(x * c + .5, 0); ctx.lineTo(x * c + .5, H * c); }
+    for (let y = 0; y <= H; y += 8) { ctx.moveTo(0, y * c + .5); ctx.lineTo(W * c, y * c + .5); }
+    ctx.stroke();
+    if (night) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = grid[y * W + x]; if (v === FIRE || v === TORCH) {
+      const gr = ctx.createRadialGradient((x + .5) * c, (y + .5) * c, 0, (x + .5) * c, (y + .5) * c, 7.5 * c);
+      gr.addColorStop(0, 'rgba(240,190,80,.32)'); gr.addColorStop(1, 'rgba(240,190,80,0)'); ctx.fillStyle = gr; ctx.fillRect((x - 8) * c, (y - 8) * c, 17 * c, 17 * c); } }
+    if ($('show-smell').checked && player) {
+      const r = cfg('smell.human_radius') * (env.rain || env.thunder ? cfg('smell.rain_human_multiplier') : 1);
+      ctx.fillStyle = C.blood; ctx.globalAlpha = 0.08; circle(player.x * c, player.y * c, r * c); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = grid[y * W + x]; if (!v) continue; const px = x * c, py = y * c;
+      if (v === STONE) { ctx.fillStyle = '#7C8580'; ctx.fillRect(px, py, c, c); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(px, py + c * .8, c, c * .2); }
+      else if (v === GLASS) { ctx.fillStyle = 'rgba(150,205,230,.55)'; ctx.fillRect(px, py, c, c); ctx.strokeStyle = 'rgba(70,140,170,.9)'; ctx.strokeRect(px + .5, py + .5, c - 1, c - 1); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(px + c * .25, py + c * .7); ctx.lineTo(px + c * .6, py + c * .3); ctx.stroke(); }
+      else if (v === DOOR) { ctx.fillStyle = '#9A6A3A'; ctx.fillRect(px, py, c, c); ctx.fillStyle = '#6E4724'; ctx.fillRect(px + c * .42, py, c * .16, c); }
+      else if (v === WOOL) { ctx.fillStyle = '#EDE6D6'; ctx.fillRect(px, py, c, c); ctx.strokeStyle = 'rgba(120,100,70,.35)'; ctx.strokeRect(px + .5, py + .5, c - 1, c - 1); }
+      else if (v === FENCE) { ctx.strokeStyle = '#8A6440'; ctx.lineWidth = Math.max(1.5, c * .18); ctx.beginPath(); ctx.moveTo(px + c * .5, py + c * .1); ctx.lineTo(px + c * .5, py + c * .9); ctx.moveTo(px + c * .1, py + c * .5); ctx.lineTo(px + c * .9, py + c * .5); ctx.stroke(); ctx.lineWidth = 1; }
+      else if (v === FIRE) { ctx.fillStyle = '#D9622B'; ctx.fillRect(px + 1, py + 1, c - 2, c - 2); ctx.fillStyle = '#F4B13E'; circle(px + c / 2, py + c / 2, c * .22); ctx.fill(); if (!night) { ctx.fillStyle = 'rgba(140,140,140,.45)'; circle(px + c * .5, py - c * .5, c * .55); ctx.fill(); circle(px + c * .9, py - c * 1.2, c * .45); ctx.fill(); } }
+      else if (v === TORCH) { ctx.fillStyle = '#6E4724'; ctx.fillRect(px + c * .44, py + c * .4, c * .12, c * .5); ctx.fillStyle = '#E9B23A'; circle(px + c / 2, py + c * .35, c * .22); ctx.fill(); }
+      const h = hits.get(y * W + x); if (h && BLK[v] && BLK[v].hits) { ctx.fillStyle = C.hostile; ctx.fillRect(px, py + c - 3, c * h / BLK[v].hits, 3); }
+    }
+    for (const r of rings) { const k = (t - r.t) / 16; ctx.strokeStyle = r.cat === 'passos_jogador' ? C.muted : r.cat === 'animais_de_fazenda' ? C.feed : C.alert; ctx.globalAlpha = 0.65 * (1 - k); ctx.lineWidth = 1.5;
+      circle(r.x * c, r.y * c, r.r * c * Math.min(1, 0.25 + k)); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    if ($('show-cones').checked) for (const z of zombies) if (z !== selected) drawCone(z, 0.7);
+    const sz = selected && selected.kind === 'z' && zombies.includes(selected) ? selected : null;
+    if (sz) {
+      drawCone(sz, 1.3);
+      const goal = sz.target ? entOf(sz.target) : sz.state === 'HORDE' && sz.leader ? sz.leader : sz.state === 'SEARCHING' ? sz.searchPt : sz.state === 'EATING' ? sz.eating : sz.ip;
+      if (goal) { ctx.strokeStyle = C.ink; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(sz.x * c, sz.y * c); ctx.lineTo(goal.x * c, goal.y * c); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.strokeStyle = C.feed; ctx.setLineDash([2, 3]); for (const b of sz.boring) { circle(b.x * c, b.y * c, 8 * c); ctx.stroke(); } ctx.setLineDash([]);
+      ctx.strokeStyle = C.stop; ctx.setLineDash([1, 3]); for (const u of sz.unreach) { circle(u.x * c, u.y * c, 3 * c); ctx.stroke(); } ctx.setLineDash([]);
+    }
+    if ($('show-paths').checked) { ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.35; for (const z of zombies) if (z.path.length && (z === sz || !sz)) { ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); for (const n of z.path) ctx.lineTo(n.x * c, n.y * c); ctx.stroke(); } ctx.globalAlpha = 1; }
+    if (know && zombies.some(z => z.horde)) { ctx.strokeStyle = C.feed; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo((know.x - .8) * c, (know.y - .8) * c); ctx.lineTo((know.x + .8) * c, (know.y + .8) * c); ctx.moveTo((know.x + .8) * c, (know.y - .8) * c); ctx.lineTo((know.x - .8) * c, (know.y + .8) * c); ctx.stroke(); ctx.lineWidth = 1; }
+    for (const k of corpses) {
+      ctx.fillStyle = '#6B1A14'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(k.x * c, k.y * c, c * .7, c * .45, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = C.feed; ctx.fillRect((k.x - .7) * c, (k.y + .7) * c, 1.4 * c * k.meat / k.max, 2.5);
+      if (k === selected) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(k.x * c, k.y * c, c * .9, c * .65, 0.4, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
+    }
+    ctx.font = `700 ${Math.max(8, c * .55)}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const a of animals) {
+      const A = ANIM[a.type], s = Math.max(4, c * .5);
+      ctx.fillStyle = A.col; ctx.fillRect(a.x * c - s, a.y * c - s, 2 * s, 2 * s);
+      ctx.strokeStyle = a.fleeing ? C.hostile : a.talking ? C.calm : 'rgba(0,0,0,.45)'; ctx.lineWidth = a === selected ? 2.5 : a.fleeing || a.talking ? 2 : 1;
+      if (A.human) { circle(a.x * c, a.y * c, s * 1.15); ctx.fill(); ctx.stroke(); } else ctx.strokeRect(a.x * c - s, a.y * c - s, 2 * s, 2 * s);
+      ctx.lineWidth = 1;
+      if (a.aim) { const z = entOf(a.aim); if (z) { ctx.strokeStyle = C.hostile; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(a.x * c, a.y * c); ctx.lineTo(z.x * c, z.y * c); ctx.stroke(); ctx.setLineDash([]); } }
+      ctx.fillStyle = '#1B2320'; if (c >= 7) ctx.fillText(A.l, a.x * c, a.y * c + .5);
+      if (a.hp < A.hp) { ctx.fillStyle = C.hostile; ctx.fillRect(a.x * c - s, a.y * c - s - 4, 2 * s * a.hp / A.hp, 2.5); }
+    }
+    for (const z of zombies) {
+      const col = C[STCOL[z.state]], r = Math.max(4, c * 0.55);
+      ctx.fillStyle = col; ctx.globalAlpha = z.state === 'DORMANT' ? 0.55 : 1; circle(z.x * c, z.y * c, r); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = C.ink; ctx.lineWidth = z === selected ? 2.5 : 1; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(z.x * c, z.y * c); ctx.lineTo((z.x + Math.cos(z.look) * .95) * c, (z.y + Math.sin(z.look) * .95) * c); ctx.stroke(); ctx.lineWidth = 1;
+      if (VAR[z.variant].l && c >= 7) { ctx.fillStyle = '#fff'; ctx.fillText(VAR[z.variant].l, z.x * c, z.y * c + .5); }
+      if (zombies.some(o => o.leader === z && o.state === 'HORDE')) { ctx.strokeStyle = C.feed; circle(z.x * c, z.y * c, r + 3); ctx.stroke(); }
+      if (z.state === 'STUNNED') { ctx.strokeStyle = C.stop; ctx.setLineDash([2, 2]); circle(z.x * c, z.y * c, r + 4); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    if (player) {
+      const p = player, r = Math.max(5, c * .62);
+      if ($('torch').checked && night) { const gr = ctx.createRadialGradient(p.x * c, p.y * c, 0, p.x * c, p.y * c, 6 * c); gr.addColorStop(0, 'rgba(240,190,80,.25)'); gr.addColorStop(1, 'rgba(240,190,80,0)'); ctx.fillStyle = gr; ctx.fillRect((p.x - 6) * c, (p.y - 6) * c, 12 * c, 12 * c); }
+      ctx.fillStyle = C.blood; circle(p.x * c, p.y * c, p.crouch ? r * .8 : r); ctx.fill();
+      ctx.strokeStyle = p === selected ? C.ink : '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+      if (Math.hypot(p.tx - p.x, p.ty - p.y) > 0.3) { ctx.strokeStyle = C.blood; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(p.x * c, p.y * c); ctx.lineTo(p.tx * c, p.ty * c); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    if (hover && tool !== 'sel' && tool !== 'walk') { ctx.strokeStyle = C.ink; ctx.globalAlpha = .6; ctx.strokeRect((hover.x | 0) * c + .5, (hover.y | 0) * c + .5, c - 1, c - 1); ctx.globalAlpha = 1; }
+  }
+
+  // ------------------------------------------------------------------ painéis
+  const bar = (v, max, col) => `<span class="bar" style="--c:var(--${col})"><b style="width:${clamp(v / max * 100, 0, 100)}%"></b></span>`;
+  const meter = (n, v, max, col) => `<div class="meter"><span>${n}</span>${bar(v, max, col)}<span class="v">${Math.round(v)}</span></div>`;
+  function renderInfo() {
+    const s = selected;
+    let h = '';
+    if (s && s.kind === 'z' && zombies.includes(s)) {
+      const tgt = s.target ? (s.target === 'P' ? 'você' : (entOf(s.target) ? ANIM[entOf(s.target).type].n.toLowerCase() : '—')) : '';
+      const alertP = Math.max(0, ...[...s.alert.values()]), heardP = Math.max(0, ...[...s.heard.values()]);
+      h = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3 style="color:var(--${STCOL[s.state]})">Z${s.id} · ${ST[s.state]}</h3><span class="tag" style="color:var(--muted)">${VAR[s.variant].n}${s.horde ? (s.leader ? ' · horda' : ' · líder') : ''}</span></div>
+        <div class="meters">${meter('Interesse', s.interest, 100, 'alert')}${meter('Alerta', alertP, 200, 'hostile')}${meter('Ouvido', heardP, 200, 'hostile')}${meter('Força', s.strong, 100, 'calm')}</div>
+        <p style="font-size:.84rem">${tgt ? `Alvo: <b>${tgt}</b>` : `Destino: <b>${s.ip ? catName(s.cat) : '—'}</b> · classe <b>${s.cls < 9 ? s.cls + ' (' + CLS[s.cls] + ')' : '—'}</b>`}${s.commitUntil > t ? ` · compromisso ${fmt((s.commitUntil - t) / 20)} s` : ''}${s.orderUntil > t ? ` · ordem ${Math.round((s.orderUntil - t) / 20)} s` : ''}</p>
+        <p class="muted" style="font-size:.8rem">${s.state === 'BREAKING' && s.breakCell >= 0 ? `Quebrando: ${hits.get(s.breakCell) || 0}/${(BLK[grid[s.breakCell]] || {}).hits || '?'} golpes · ` : ''}${s.eating ? `Comendo: ${Math.ceil(s.eating.meat)} de carne · ` : ''}Lugares cansados ${s.boring.length} · luzes lembradas ${s.lights.length} · inalcançáveis ${s.unreach.length}</p>`;
+    } else if (s && s.kind === 'a' && animals.includes(s)) {
+      const A = ANIM[s.type];
+      h = A.human ? `<h3>${A.n}${s.talking ? ' · conversando' : s.fleeing ? ' · fugindo' : s.aim ? ' · atirando' : ''}</h3><div class="meters">${meter('Vida', s.hp, A.hp, 'feed')}</div>
+        <p class="desc">${A.human === 'civilian' ? 'Foge de zumbi a 12 blocos, sem arma.' : 'Atira em zumbi a até 16 que ele enxerga (1 tiro/s, 5 de dano; zumbi tem 20). O tiro é som de arma de fogo.'} Com você a até 6 (reputação 0), para 5 s para conversar e só para de novo após 30 s; não para com zumbi a 12 nem ferido há menos de 2 s. Fala no registro a até 12. Zumbis o caçam como a você; a presença dele protege os animais.</p>`
+      : `<h3>${A.n}${s.fleeing ? ' · fugindo' : ''}</h3><div class="meters">${meter('Vida', s.hp, A.hp, 'feed')}</div>
+        <p class="desc">Foge de zumbi a ${cfg('prey.flee_radius')} blocos. Só é caçado sem humano a ${cfg('prey.only_without_human_within')} blocos do zumbi. Muge de tempos em tempos (raio 11, atração 15).</p>`;
+    } else if (s && s.kind === 'c' && corpses.includes(s)) {
+      h = `<h3>Cadáver · ${s.name}</h3><div class="meters">${meter('Carne', s.meat, s.max, 'feed')}</div><p class="desc">${s.eaters.size} de ${cfg('corpses.default_max_eaters')} vagas ocupadas. O cheiro chega a ${cfg('smell.corpse_fresh_radius')} blocos.</p>`;
+    } else if (s && s.kind === 'p' && player) {
+      const seers = zombies.filter(z => z.target === 'P').length;
+      h = `<h3 style="color:var(--blood)">Você</h3><p style="font-size:.88rem">${player.moving ? (player.sprint ? 'Correndo' : player.crouch ? 'Agachado andando' : 'Andando') : player.crouch ? 'Agachado parado' : 'Parado'} · ${targetDark(player) ? 'no escuro' : 'na luz'} · <b>${seers}</b> zumbi(s) te perseguindo · <b>${player.hits}</b> golpes levados</p>
+        <p class="desc">Mova com WASD ou com a ferramenta Andar até. Clique no jogador com a ferramenta Jogador para tirá-lo do mapa.</p>`;
+    } else h = '<h3>Nada selecionado</h3><p class="desc">Com a ferramenta <b>Selecionar</b>, clique num zumbi, animal, cadáver ou em você para ver os medidores. Arraste para mudar de lugar.</p>';
+    $('insp').innerHTML = h;
+    $('stats').innerHTML = `
+      <div><b>${zombies.length}</b><span>zumbis</span></div><div><b>${animals.length}</b><span>animais</span></div>
+      <div><b>${player ? player.hits : '—'}</b><span>golpes em você</span></div><div><b>${stats.kills}</b><span>animais mortos</span></div>
+      <div><b>${stats.broken}</b><span>blocos quebrados</span></div><div><b>${stats.switches}</b><span>trocas de destino</span></div>`;
+    $('log').innerHTML = log.slice(0, 30).map(l => `<li>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`).join('');
+    $('clock').textContent = `${fmt(t / 20)} s · ${env.night ? 'noite' : 'dia'}${env.thunder ? ' · tempestade' : env.rain ? ' · chuva' : ''}`;
+    const rs = $('runstate'); rs.textContent = running ? `rodando ${speed}×` : 'pausado'; rs.classList.toggle('paused', !running);
+  }
+
+  // ------------------------------------------------------------------ valores (UI) e exportação
+  const rowsUI = [];
+  function buildParams() {
+    const host = $('params'); host.textContent = ''; rowsUI.length = 0; const groupsUI = {};
+    for (const [gname, k, label, d, mn, mx, stp] of PARAMS) {
+      if (!groupsUI[gname]) { const det = document.createElement('details'); if (gname === 'Visão' || gname === 'Audição') det.open = true;
+        det.innerHTML = `<summary>${gname}<span class="n"></span></summary>`; host.appendChild(det); groupsUI[gname] = det; }
+      const row = document.createElement('div'); const id = 'p-' + k.replace(/\./g, '-');
+      if (typeof d === 'boolean') {
+        row.className = 'prm bool';
+        row.innerHTML = `<label for="${id}" title="${k}">${label}<code>${k}</code></label><input id="${id}" type="checkbox" ${P[k] ? 'checked' : ''}>`;
+      } else {
+        row.className = 'prm';
+        row.innerHTML = `<label for="${id}" title="${k}">${label}<code>${k}</code></label><output id="${id}-o"></output><input id="${id}" type="range" min="${mn}" max="${mx}" step="${stp}" value="${P[k]}">`;
+      }
+      groupsUI[gname].appendChild(row);
+      const inp = row.querySelector('input'), out = row.querySelector('output'), det = groupsUI[gname];
+      const upd = () => {
+        if (out) out.textContent = String(P[k]).replace('.', ',');
+        row.classList.toggle('chg', P[k] !== DEF[k]);
+        const n = det.querySelectorAll('.prm.chg').length; det.querySelector('.n').textContent = n ? n + (n > 1 ? ' mudaram' : ' mudou') : '';
+        exportCmds();
+      };
+      inp.addEventListener('input', () => { P[k] = typeof d === 'boolean' ? inp.checked : +inp.value; save(); upd(); });
+      row.querySelector('label').addEventListener('dblclick', () => { P[k] = DEF[k]; if (typeof d === 'boolean') inp.checked = P[k]; else inp.value = P[k]; save(); upd(); });
+      upd();
+      rowsUI.push([row, (gname + ' ' + k + ' ' + label).toLowerCase(), det]);
+    }
+  }
+  function exportCmds() {
+    const lines = PARAMS.filter(([, k]) => P[k] !== DEF[k]).map(([, k]) => `/sh config set ${k} ${P[k]}`);
+    $('export').value = lines.length ? lines.join('\n') : '(nada mudou: todos os valores são os de fábrica)';
+    $('nchg').textContent = lines.length;
+  }
+  $('flt').addEventListener('input', e => {
+    const f = e.target.value.toLowerCase().trim(); const open = new Set();
+    rowsUI.forEach(([row, txt, det]) => { const hit = !f || txt.includes(f); row.hidden = !hit; if (hit && f) open.add(det); });
+    document.querySelectorAll('#params details').forEach(d => { if (f) { d.open = open.has(d); d.hidden = !open.has(d); } else d.hidden = false; });
+  });
+  $('copy').addEventListener('click', async () => {
+    const ta = $('export'), b = $('copy');
+    try { await navigator.clipboard.writeText(ta.value); b.textContent = 'Copiado'; }
+    catch (_) { ta.select(); try { document.execCommand('copy'); b.textContent = 'Copiado'; } catch (__) { b.textContent = 'Selecione e copie'; } }
+    setTimeout(() => b.textContent = 'Copiar comandos', 1500);
+  });
+  $('defaults').addEventListener('click', () => { for (const k in DEF) P[k] = DEF[k]; save(); buildParams(); });
+
+  // ------------------------------------------------------------------ ferramentas e mouse
+  let tool = 'sel', painting = null, dragging = null, hover = null;
+  function setTool(k) {
+    tool = k; document.querySelectorAll('[data-tool]').forEach(o => o.setAttribute('aria-pressed', String(o.dataset.tool === k)));
+    $('opt-zombie').hidden = k !== 'zombie'; $('opt-animal').hidden = k !== 'animal'; $('opt-sound').hidden = k !== 'sound';
+    cv.style.cursor = k === 'sel' ? 'default' : 'crosshair';
+  }
+  document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  const worldPos = e => { const r = cv.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / cell, 0, W - 0.01), y: clamp((e.clientY - r.top) / cell, 0, H - 0.01) }; };
+  function entityAt(p, kinds = 'pzac') {
+    let best = null, bd = 1.3;
+    const test = (e) => { const d = dist(e, p); if (d < bd) { bd = d; best = e; } };
+    if (kinds.includes('p') && player) test(player);
+    if (kinds.includes('z')) zombies.forEach(test);
+    if (kinds.includes('a')) animals.forEach(test);
+    if (kinds.includes('c')) corpses.forEach(test);
+    return best;
+  }
+  function removeEntity(e) {
+    if (!e) return false;
+    if (e === player) { player = null; for (const z of zombies) { if (z.target === 'P') z.target = null; z.alert.delete('P'); z.heard.delete('P'); } addLog('Jogador tirado do mapa'); }
+    else if (e.kind === 'z') { stopEating(e); zombies.splice(zombies.indexOf(e), 1); for (const o of zombies) if (o.leader === e) o.leader = null; }
+    else if (e.kind === 'a') animals.splice(animals.indexOf(e), 1);
+    else if (e.kind === 'c') { corpses.splice(corpses.indexOf(e), 1); for (const z of zombies) if (z.eating === e) z.eating = null; }
+    if (selected === e) selected = null;
+    return true;
+  }
+  function paintLine(a, b, v) {
+    const n = Math.max(1, Math.ceil(dist(a, b) / 0.4));
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (!inside(x, y)) continue;
+      const k = idx(x, y); if (grid[k] === v) continue;
+      if (v !== EMPTY && v !== TORCH && v !== FIRE && entityAt({ x: (x | 0) + .5, y: (y | 0) + .5 }, 'pza') && dist(entityAt({ x: (x | 0) + .5, y: (y | 0) + .5 }, 'pza'), { x: (x | 0) + .5, y: (y | 0) + .5 }) < 0.6) continue;
+      grid[k] = v; hits.delete(k);
+      terrainChanged({ x, y });
+    }
+  }
+  function down(e) {
+    const p = worldPos(e);
+    if (e.button === 2 || tool === 'erase') {
+      const ent = entityAt(p); if (ent) { removeEntity(ent); renderInfo(); return; }
+      painting = { v: EMPTY, last: p }; paintLine(p, p, EMPTY); return;
+    }
+    if (tool === 'sel') { const ent = entityAt(p); selected = ent; if (ent) dragging = ent; renderInfo(); return; }
+    if (tool === 'player') {
+      const ent = entityAt(p, 'p'); if (ent) { removeEntity(ent); renderInfo(); return; }
+      if (!walkable(p.x, p.y)) return;
+      if (player) { player.x = player.tx = p.x; player.y = player.ty = p.y; player.route = []; } else { makePlayer(p.x, p.y); addLog('Jogador colocado no mapa'); }
+      selected = player; renderInfo(); return;
+    }
+    if (tool === 'walk') { if (player) { player.tx = p.x; player.ty = p.y; player.route = []; } else addLog('Coloque o jogador primeiro (ferramenta Jogador)'); return; }
+    if (tool === 'zombie' || tool === 'animal' || tool === 'corpse') {
+      const kind = tool === 'zombie' ? 'z' : tool === 'animal' ? 'a' : 'c', ent = entityAt(p, kind);
+      if (ent) { removeEntity(ent); renderInfo(); return; }
+      if (!walkable(p.x, p.y)) return;
+      selected = tool === 'zombie' ? addZombie(p.x, p.y, $('opt-zombie').value) : tool === 'animal' ? addAnimal(p.x, p.y, $('opt-animal').value) : addCorpse(p.x, p.y);
+      renderInfo(); return;
+    }
+    if (tool === 'sound') {
+      const k = $('opt-sound').value, c = SOUNDS[k], src = player && dist(p, player) < 2 ? 'P' : null;
+      emitSound(p.x, p.y, k, c.max, c.a, src); addLog(`Som: ${c.n} (raio ${c.max}, atração ${c.a})`); return;
+    }
+    const v = TOOL_BLOCK[tool];
+    if (v !== undefined) {
+      const cur = cellAt(p.x, p.y), val = cur === v ? EMPTY : v; // clicar no mesmo bloco tira
+      painting = { v: val, last: p, single: v === TORCH || v === FIRE }; paintLine(p, p, val);
+    }
+  }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); down(e); });
+  cv.addEventListener('pointermove', e => {
+    const p = worldPos(e); hover = p;
+    if (dragging) { if (walkable(p.x, p.y)) { dragging.x = p.x; dragging.y = p.y; if (dragging === player) { player.tx = p.x; player.ty = p.y; player.route = []; } if (dragging.path) dragging.path = []; } }
+    else if (painting && !painting.single) { paintLine(painting.last, p, painting.v); painting.last = p; }
+    updateStatus(p);
+  });
+  const up = () => { painting = null; dragging = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { hover = null; $('status').textContent = ''; });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  function updateStatus(p) {
+    const v = cellAt(p.x, p.y), ent = entityAt(p);
+    let s = `x ${p.x | 0}, y ${p.y | 0}`;
+    if (v) { const b = BLK[v]; s += ` · ${b.n}: ${b.see ? 'deixa ver' : 'tapa a vista'}, ${b.wool ? 'bloqueia o som' : b.muffle ? 'abafa o som' : 'som passa'}${b.brk ? `, quebra em ${b.hits} golpes` : ''}${b.hazard ? ', perigo' : ''}`; }
+    if (ent) s += ' · ' + (ent === player ? 'você' : ent.kind === 'z' ? `Z${ent.id} ${ST[ent.state]}` : ent.kind === 'a' ? ANIM[ent.type].n : 'cadáver');
+    $('status').textContent = s;
+  }
+
+  // ------------------------------------------------------------------ controles
+  let running = true, speed = 1;
+  function setRunning(r) { running = r; $('play').textContent = r ? 'Pausar' : 'Continuar'; renderInfo(); }
+  $('play').addEventListener('click', () => setRunning(!running));
+  $('step').addEventListener('click', () => { for (let i = 0; i < 20; i++) tick(); renderInfo(); });
+  $('speed').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    speed = +b.dataset.v; $('speed').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', String(o === b))); renderInfo();
+  }));
+  $('night').addEventListener('change', e => { env.night = e.target.checked; });
+  $('rain').addEventListener('change', e => { env.rain = e.target.checked; if (!env.rain) { env.thunder = false; $('thunder').checked = false; } });
+  $('thunder').addEventListener('change', e => { env.thunder = e.target.checked; if (env.thunder) { env.rain = true; $('rain').checked = true; } });
+  $('shoot').addEventListener('click', shoot);
+  $('horde').addEventListener('click', () => { spawnHorde(); renderInfo(); });
+  $('clear-z').addEventListener('click', () => { zombies.slice().forEach(removeEntity); addLog('Zumbis tirados do mapa'); renderInfo(); });
+  $('scene').addEventListener('change', e => loadScene(e.target.value));
+  $('reset').addEventListener('click', () => loadScene(scene));
+  const TOOLKEY = { v: 'sel', j: 'player', k: 'walk', z: 'zombie', n: 'animal', t: 'torch', p: 'stone', g: 'glass', o: 'sound', e: 'erase' };
+  addEventListener('keydown', e => {
+    const el = e.target || {}, tag = el.tagName || '';
+    if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && el.type !== 'checkbox' && el.type !== 'range')) return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k.startsWith('arrow') && el.type === 'range') return;
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+      if (player) { if (k !== 'shift') e.preventDefault(); keys.add(k); }
+      return;
+    }
+    if (k === ' ') { e.preventDefault(); setRunning(!running); return; }
+    if (k === 'f') { shoot(); return; }
+    if (TOOLKEY[k]) setTool(TOOLKEY[k]);
+  });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+
+  // ------------------------------------------------------------------ laço
+  let acc = 0, lastT = performance.now(), infoT = 0;
+  function frame(now) {
+    const dtms = Math.min(100, now - lastT); lastT = now;
+    if (running && !document.hidden) { acc += dtms * speed; let n = 0; while (acc >= 50 && n++ < 40) { tick(); acc -= 50; } if (acc > 200) acc = 0; }
+    draw(); infoT += dtms; if (infoT > 200) { infoT = 0; renderInfo(); }
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('error', ev => { try { addLog('ERRO: ' + ev.message); } catch (_) {} });
+
+  // ------------------------------------------------------------------ início
+  const sel = $('scene'); for (const k in SCENES) { const o = document.createElement('option'); o.value = k; o.textContent = SCENES[k].n; sel.appendChild(o); }
+  const oa = $('opt-animal'); for (const k in ANIM) { const o = document.createElement('option'); o.value = k; o.textContent = ANIM[k].n; oa.appendChild(o); }
+  const os = $('opt-sound'); for (const k in SOUNDS) { const o = document.createElement('option'); o.value = k; o.textContent = `${SOUNDS[k].n} (${SOUNDS[k].a})`; os.appendChild(o); }
+  os.value = 'combate';
+  buildParams();
+  setTool('sel');
+  resize();
+  const start = (location.hash.slice(1) in SCENES) ? location.hash.slice(1) : 'casa';
+  loadScene(start);
+  // Teste automático: abra com ?teste para rodar cada cenário 60 s e listar o resultado.
+  if (/[?&]teste/.test(location.search)) {
+    const out = [], secs = +(location.search.match(/teste=(\d+)/) || [0, 60])[1];
+    for (const k in SCENES) {
+      loadScene(k); let err = '';
+      try { for (let i = 0; i < secs * 20; i++) tick(); } catch (ex) { err = ' ERRO ' + ex.message; }
+      const sts = {}; zombies.forEach(z => sts[z.state] = (sts[z.state] || 0) + 1);
+      out.push(`${k}: z=${zombies.length} a=${animals.length} c=${corpses.length} hits=${player ? player.hits : '-'} kills=${stats.kills} broken=${stats.broken} eaten=${stats.eaten} ${JSON.stringify(sts)}${err}`);
+    }
+    const pre = document.createElement('pre'); pre.id = 'teste-out'; pre.textContent = out.join('\n'); document.body.appendChild(pre);
+    loadScene(start);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
